@@ -14,7 +14,7 @@
  					<view class="location-bar" :class="{ 'locating': isLocating }" @click="chooseLocation">
 						<image class="location-icon" src="/static/img/local-icon.png" mode="widthFix" />
 						<view class="location-content">
-							<text class="location-text">{{ currentLocation || '定位中…' }}</text>
+							<text class="location-text">{{ trimToMainLocation(currentLocation) || '定位中…' }}</text>
 							<view class="location-arrow">
 								<view class="refresh-btn" v-if="isLocating">
 									<view class="refresh-spinner"></view>
@@ -40,52 +40,57 @@
 					</scroll-view>
  			
  					<view class="store-section">
- 						<view class="section-title">附近商家</view>
- 						<view class="store-list-wrapper">
- 							<view class="store-list" v-if="storeList.length > 0">
- 								<view class="store-item" v-for="(store, index) in storeList" :key="store.id" @click="toStoreDetail(store)">
- 									<image class="store-image"
- 								:src="(store.avatarImg ? $utils.processImageUrl(store.avatarImg) : $utils.processImageUrl('http://image.jxxqz.com:3001/fc57d5031095495fae039977ec738d01.jpeg'))"
- 								mode="aspectFill" />
- 									<view class="store-info">
- 										<view class="store-header">
- 											<text class="store-name">{{ store.storeName }}</text>
- 											<text class="store-distance">{{ store.distanceText || '未知距离' }}</text>
- 										</view>
- 										<view class="store-status">
- 											<view class="store-status-rest" v-if="store.business_status==='休息中'">
- 												<text class="text">休息中</text>
- 												<text class="time">{{store.next_open_time}}</text>
- 											</view>
- 											<view class="store-status-open" v-else-if="store.business_status==='营业中'">
- 												<text class="text">营业中</text>
- 												<text class="time">{{store.today_hours}}</text>
- 											</view>
- 											<view class="store-status-rest" v-else-if="store.business_status==='已打烊'">
- 												<text class="text">已打烊</text>
- 												<text class="time">{{store.next_open_time}}</text>
- 											</view>
- 											<view class="store-status-none" v-else>
- 												<text class="text">{{store.business_status}}</text>
- 											</view>
- 										</view>
- 										<view class="store-meta">
- 											<text class="rating">⭐ {{ store.rating || 5.0 }}</text>
- 											<text class="sales">月售{{ store.monthly_sales || 88 }}</text>
- 										</view>
- 										<view class="store-delivery">
- 											<text class="delivery-fee">配送 ¥{{ store.delivery_fee || 0 }}</text>
- 											<text class="min-order">起送 ¥{{ store.min_order_amount || 20 }}</text>
- 										</view>
- 									</view>
- 								</view>
- 							</view>
- 							<view class="empty-box" v-if="storeList.length === 0 && isLoaded">
- 								<image class="empty-icon" src="/static/images/empty.png" />
- 								<text class="empty-text">暂无优质商家</text>
- 							</view>
- 						</view>
- 					</view>
+						<view class="section-header">
+							<view class="section-title-bar"></view>
+							<text class="section-title">附近商家</text>
+							<view class="section-title-bar"></view>
+						</view>
+						<view class="store-list-wrapper">
+							<view class="store-list" v-if="storeList.length > 0">
+								<view class="store-card" v-for="(store, index) in storeList" :key="store.id" @click="toStoreDetail(store)">
+									<!-- 左侧图片 -->
+									<view class="store-card-image-wrap">
+										<image class="store-image"
+											:src="(store.avatarImg ? $utils.processImageUrl(store.avatarImg) : $utils.processImageUrl('http://image.jxxqz.com:3001/fc57d5031095495fae039977ec738d01.jpeg'))"
+											mode="aspectFill" />
+									</view>
+									<!-- 右侧信息 -->
+									<view class="store-card-info">
+										<!-- 第一行：商家名称 + 状态 -->
+										<view class="store-row-1">
+											<text class="store-name">{{ store.storeName }}</text>
+											<text class="store-status status-open" v-if="store.business_status==='营业中'">营业中</text>
+											<text class="store-status status-closed" v-else-if="store.business_status==='已打烊'">已打烊</text>
+											<text class="store-status status-rest" v-else>{{ store.business_status }}</text>
+										</view>
+										<!-- 第二行：月售 + 评分 -->
+										<view class="store-row-2">
+											<text class="row-text">月售{{ store.monthly_sales || 0 }}</text>
+											<text class="rating-star">★</text>
+											<text class="rating-num">{{ store.rating || 5.0 }}</text>
+										</view>
+										<!-- 第三行：起送 · 配送（左） | 距离 · 送达时间（右） -->
+										<view class="store-row-3">
+											<view class="row-left">
+												<text class="price-item">起送¥{{ store.min_order_amount || 20 }}</text>
+												<text class="price-divider">·</text>
+												<text class="price-item">配送约¥{{ store.delivery_fee || 0 }}</text>
+											</view>
+											<view class="row-right">
+												<text class="meta-item">{{ store.distanceText || '未知' }}</text>
+												<text class="meta-divider">·</text>
+												<text class="meta-item highlight">{{ store.delivery_time || 30}}分钟</text>
+											</view>
+										</view>
+									</view>
+								</view>
+							</view>
+							<view class="empty-box" v-if="storeList.length === 0 && isLoaded">
+								<image class="empty-icon" src="/static/images/empty.png" />
+								<text class="empty-text">暂无优质商家</text>
+							</view>
+						</view>
+					</view>
  				</view>
  			</mescroll-uni>
  		</template>
@@ -364,21 +369,13 @@ const DEFAULT_LNG = 116.4074;
 					// 使用后端返回的精确坐标（如果有）
 					const lat = data.latitude || DEFAULT_LAT;
 					const lng = data.longitude || DEFAULT_LNG;
-					// 优先使用详细地址，否则使用省市区组合
-					let address = '';
-					if (data.address) {
-						address = data.address;
-					} else if (data.district) {
-						address = data.district;
-					} else if (data.city) {
-						address = data.city;
-						if (data.district) {
-							address += data.district;
-						}
-					} else if (data.province) {
-						address = data.province;
-					}
-					this.setLocationSilent(lat, lng, address || '定位成功');
+					// 仅显示省/市/区主定位，丢弃街道门牌等详细副信息
+					const parts = [];
+					if (data.province) parts.push(data.province);
+					if (data.city) parts.push(data.city);
+					if (data.district) parts.push(data.district);
+					const address = parts.join('') || data.district || data.city || data.province || '定位成功';
+					this.setLocationSilent(lat, lng, address);
 				}
 				// 无论成功与否，都结束定位流程
 				this.locationProcessComplete();
@@ -463,38 +460,47 @@ const DEFAULT_LNG = 116.4074;
 			});
 		},
 		
-		// 解析OSM地址信息
+		// 解析OSM地址信息（仅返回省/市/区主定位，丢弃街道门牌等副信息）
 		parseOsmAddress(data) {
 			const addr = data.address || {};
-			let address = '';
-			
-			// 按详细程度从高到低组合地址
 			const parts = [];
-			
-			// 最详细的地址
-			if (addr.building) parts.push(addr.building);           // 大厦/建筑物
-			if (addr.neighbourhood) parts.push(addr.neighbourhood); // 小区/社区
-			if (addr.suburb) parts.push(addr.suburb);               // 郊区/区域
-			if (addr.road) parts.push(addr.road);                   // 街道
-			if (addr.house_number) parts.push(addr.house_number);   // 门牌号
-			if (addr.city) parts.push(addr.city);                   // 城市
-			if (addr.town) parts.push(addr.town);                   // 城镇
-			if (addr.village) parts.push(addr.village);             // 村庄
-			if (addr.state) parts.push(addr.state);                 // 省份
-			
-			// 组合地址，最多取前3-4个部分
-			address = parts.slice(0, 4).join(' ');
-			
-			// 如果没有详细地址，使用display_name
-			if (!address || address.trim() === '') {
-				address = data.display_name || '';
-				// 截取前50个字符
-				if (address.length > 50) {
-					address = address.substring(0, 50) + '...';
-				}
+			if (addr.state) parts.push(addr.state);       // 省
+			if (addr.city) parts.push(addr.city);         // 市
+			if (addr.town) parts.push(addr.town);         // 县/城镇（兜底，避免只有省市）
+			if (addr.village) !parts.length && parts.push(addr.village); // 兜底
+			// 至少要有 省+市 或 市+区县 的级别，不足时补 suburb（但不拼街道）
+			if (parts.length <= 1 && addr.suburb) parts.push(addr.suburb);
+			return parts.join(' ').trim() || '定位成功';
+		},
+		// 把长地址（街道/门牌/小区等）裁剪为「省/市/区」主定位级别。
+		// 规则：
+		// 1) 仅为 POI 名（不含省市区级别词）→ 原样返回，如「未来时大厦」「万达广场」
+		// 2) 包含省/市/区/县等行政级别词 → 截取到最后一个级别词结尾
+		// 3) 级别词之后带了街道/门牌/小区/大厦等副信息 → 仅保留到级别词
+		trimToMainLocation(address) {
+			if (!address) return address;
+			const str = String(address).trim();
+			// 行政级别词（必须完整匹配，避免把"未来时大厦"中的"厦"等单字当级别词）
+			const levelReg = /(特别行政区|自治区|自治州|省|市|盟|区|县|旗|林区)/g;
+			const levelMatches = [];
+			let m;
+			while ((m = levelReg.exec(str)) !== null) {
+				levelMatches.push({ start: m.index, end: m.index + m[0].length, text: m[0] });
 			}
-			
-			return address.trim();
+			// 没有任何级别词 → 视为纯 POI 名，完整显示
+			if (levelMatches.length === 0) return str;
+			// 以"级别词"结尾且没有街道门牌副信息（简单判据：最后一个级别词之后没有明显的路/街/号/小区/大厦/广场 等）
+			const lastEnd = levelMatches[levelMatches.length - 1].end;
+			const rest = str.slice(lastEnd);
+			const subAfterLevelReg = /(路|街|道|巷|弄|号|院|小区|花园|里|村|派出所|广场|公寓|家园|府|苑|亭|庭|园|馆|店|厂|公司|学校|医院|政府|大院|西门|东门|南门|北门|西侧|东侧|南侧|北侧|大厦|楼|栋|单元|室)/;
+			if (!subAfterLevelReg.test(rest)) {
+				// 级别词之后是干净的（比如"北京市朝阳区"本身就是主定位），直接返回
+				if (rest.trim() === '') return str;
+				// 级别词之后只是极短的修饰词（如"区政府"的"政府"），也只截到级别词
+				return str.slice(0, lastEnd);
+			}
+			// 有街道门牌副信息，截到最后一个级别词
+			return str.slice(0, lastEnd);
 		},
  		
  		// 点击定位栏
@@ -843,76 +849,161 @@ const DEFAULT_LNG = 116.4074;
  	}
  	.store-section {
  		margin-top: 20rpx;
- 		.section-title {
- 			padding: 30rpx;
- 			font-size: 32rpx;
- 			font-weight: bold;
- 			background: #fff;
- 			border-bottom: 1rpx solid #eee;
- 		}
- 	}
- 	.store-list {
- 		.store-item {
- 			display: flex;
- 			padding: 30rpx;
- 			background: #fff;
- 			border-bottom: 1rpx solid #f0f0f0;
- 		}
- 		.store-image {
- 			width: 160rpx;
- 			height: 160rpx;
- 			border-radius: 8rpx;
- 			flex-shrink: 0;
- 		}
- 		.store-info {
- 			flex: 1;
- 			margin-left: 20rpx;
- 		}
- 		.store-header {
+ 		.section-header {
 			display: flex;
-			justify-content: space-between;
-			.store-name {
+			align-items: center;
+			justify-content: flex-start;
+			padding: 32rpx 40rpx 24rpx;
+			.section-title-bar {
+				display: none;
+			}
+			.section-title {
 				font-size: 32rpx;
 				font-weight: bold;
+				color: #222;
+				position: relative;
+				padding-left: 16rpx;
+				&::before {
+					content: '';
+					position: absolute;
+					left: 0;
+					top: 50%;
+					transform: translateY(-50%);
+					width: 6rpx;
+					height: 28rpx;
+					background: #ff6600;
+					border-radius: 3rpx;
+				}
+			}
+		}
+ 	}
+ 	.store-list {
+		padding: 0 24rpx 30rpx;
+		.store-card {
+			display: flex;
+			background: #fff;
+			border-radius: 16rpx;
+			padding: 20rpx;
+			margin-bottom: 20rpx;
+			border: 1rpx solid #f0f0f0;
+		}
+		.store-card:last-child {
+			margin-bottom: 0;
+		}
+		.store-card-image-wrap {
+			position: relative;
+			width: 180rpx;
+			height: 180rpx;
+			flex-shrink: 0;
+		}
+ 		.store-image {
+			width: 180rpx;
+			height: 180rpx;
+			border-radius: 12rpx;
+		}
+		.store-card-info {
+			flex: 1;
+			margin-left: 16rpx;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+		}
+		// 第一行：商家名称 + 状态
+		.store-row-1 {
+			display: flex;
+			align-items: center;
+			.store-name {
+				font-size: 28rpx;
+				font-weight: bold;
+				color: #222;
 				white-space: nowrap;
 				overflow: hidden;
-				text-overflow: clip;
+				text-overflow: ellipsis;
+				flex: 1;
 			}
- 			.store-distance {
- 				font-size: 24rpx;
- 				color: #999;
- 			}
- 		}
- 		.store-status {
- 			margin-top: 10rpx;
- 			display: flex;
- 			gap: 8rpx;
- 			flex-wrap: wrap;
- 			.text {
- 				padding: 6rpx 10rpx;
- 				border-radius: 6rpx;
- 				font-size: 24rpx;
- 				color: #fff;
- 			}
- 			.time {
- 				padding: 6rpx 10rpx;
- 				font-size: 24rpx;
- 				color: #666;
- 			}
- 			&-open .text { background: #00c48c; }
- 			&-rest .text, &-none .text { background: #999; }
- 		}
- 		.store-meta {
- 			margin-top: 10rpx;
- 			.rating { color: #333; font-size: 24rpx; }
- 			.sales { margin-left: 20rpx; color: #666; font-size: 24rpx; }
- 		}
- 		.store-delivery {
- 			margin-top: 10rpx;
- 			font-size: 24rpx;
- 			.delivery-fee { color: #666; margin-right: 20rpx; }
- 			.min-order { color: #666; }
- 		}
+			.store-status {
+				font-size: 20rpx;
+				padding: 2rpx 10rpx;
+				border-radius: 4rpx;
+				margin-left: 8rpx;
+				flex-shrink: 0;
+				&.status-open {
+					color: #ff6600;
+					background: #fff2e8;
+					border: 1rpx solid #ff6600;
+				}
+				&.status-closed {
+					color: #999;
+					background: #f5f5f5;
+					border: 1rpx solid #ccc;
+				}
+				&.status-rest {
+					color: #666;
+					background: #f0f0f0;
+					border: 1rpx solid #ddd;
+				}
+			}
+		}
+		// 第二行：月售 + 评分
+		.store-row-2 {
+			display: flex;
+			align-items: center;
+			margin-top: 4rpx;
+			.row-text {
+				font-size: 22rpx;
+				color: #999;
+				margin-right: 12rpx;
+			}
+			.rating-star {
+				font-size: 20rpx;
+				color: #ffb800;
+				margin-right: 2rpx;
+			}
+			.rating-num {
+				font-size: 22rpx;
+				color: #ff6600;
+				font-weight: bold;
+			}
+		}
+		// 第三行：左对齐 + 右对齐
+		.store-row-3 {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-top: 4rpx;
+			.row-left {
+				display: flex;
+				align-items: center;
+				.price-item {
+					font-size: 22rpx;
+					color: #666;
+				}
+				.price-divider {
+					font-size: 22rpx;
+					color: #ccc;
+					margin: 0 4rpx;
+				}
+			}
+			.row-right {
+				display: flex;
+				align-items: center;
+				.meta-item {
+					font-size: 22rpx;
+					color: #999;
+					&.highlight {
+						color: #ff6600;
+					}
+					&.closed {
+						color: #ff4d4f;
+					}
+				}
+				.meta-divider {
+					font-size: 22rpx;
+					color: #ccc;
+					margin: 0 4rpx;
+				}
+			}
+		}
  	}
  	.empty-box {
  		padding: 100rpx 0;
@@ -927,4 +1018,17 @@ const DEFAULT_LNG = 116.4074;
  			color: #999;
  		}
  	}
+	// mescroll 底部加载提示区域
+	::v-deep .mescroll-upwarp {
+		min-height: 60rpx;
+		padding: 20rpx 0;
+		background: transparent;
+	}
+	::v-deep .mescroll-upwarp__tip {
+		font-size: 22rpx;
+		color: #999;
+	}
+	::v-deep .mescroll-upwarp__progress {
+		margin-right: 10rpx;
+	}
  </style> 

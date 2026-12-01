@@ -142,43 +142,31 @@
 			// 页面隐藏时移除监听
 			this.removeVisibilityListener()
 		},
-		
-		addVisibilityListener() {
-			// 监听页面可见性变化
-			document.addEventListener('visibilitychange', this.handleVisibilityChange)
-			// 立即检查一次页面可见性
-			this.handleVisibilityChange()
-		},
-		
-		removeVisibilityListener() {
-			// 移除页面可见性监听
-			document.removeEventListener('visibilitychange', this.handleVisibilityChange)
-		},
-		
-		handleVisibilityChange() {
-			// 当页面从隐藏变为可见时发送已读标记
-			if (!document.hidden && this.userId && this.currentUserId) {
-				console.log('页面变为可见，发送已读标记')
-				this.sendMarkAsRead()
-			}
-		},
+
 		mounted() {
-			const projectName = 'jxxqz-h5'
-			const userInfo = this.$utils.getStorage('userInfo')
-			this.currentUserId = this.$Route.query.fromUserId || this.$Route.query.senderId || (userInfo ? (userInfo.id ||
-				userInfo.userId) : '') || uni.getStorageSync(projectName + '_userId') || uni.getStorageSync('userId') || ''
-			this.userId = this.$Route.query.userId
-			this.storeId = this.$Route.query.storeId
-		  this.isBusiness = query.storeId || query.isBusiness
-			if (this.userId && this.currentUserId) {
-				this.getMessageHistory()
-			}
 		},
+
 		onUnload() {
 			this.closeWebSocket()
 		},
 
 		methods: {
+			addVisibilityListener() {
+				document.addEventListener('visibilitychange', this.handleVisibilityChange)
+				this.handleVisibilityChange()
+			},
+			
+			removeVisibilityListener() {
+				document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+			},
+			
+			handleVisibilityChange() {
+				if (!document.hidden && this.userId && this.currentUserId) {
+					console.log('页面变为可见，发送已读标记')
+					this.sendMarkAsRead()
+				}
+			},
+
 			goToShop() {
 				this.$Router.push({
 					path: '/pages/home/storeDetail',
@@ -523,7 +511,7 @@
 		height: 100vh;
 		display: flex;
 		flex-direction: column;
-		background: #f5f5f5;
+		background: #ededed;
 	}
 
 	.load-more-tip {
@@ -539,7 +527,8 @@
 		height: 88rpx;
 		background: #fff;
 		padding: 0 24rpx;
-		border-bottom: 1rpx solid #eee;
+		border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
+		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
 
 		.header-left {
 			width: 60rpx;
@@ -581,7 +570,7 @@
 	.chat-content {
 		flex: 1;
 		overflow-y: auto;
-		padding: 20rpx;
+		padding: 24rpx 20rpx;
 	}
 
 	.message-list {
@@ -592,20 +581,20 @@
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		margin: 20rpx 0;
+		margin: 30rpx 0;
 
 		.time-text {
 			font-size: 22rpx;
-			color: #999;
-			padding: 8rpx 20rpx;
-			background: rgba(0, 0, 0, 0.05);
-			border-radius: 20rpx;
+			color: #888;
+			padding: 6rpx 24rpx;
+			background: rgba(0, 0, 0, 0.08);
+			border-radius: 24rpx;
 		}
 	}
 
 	.message-item {
 		display: flex;
-		margin-bottom: 30rpx;
+		margin-bottom: 32rpx;
 
 		&.message-self {
 			flex-direction: row-reverse;
@@ -616,11 +605,12 @@
 			}
 
 			.message-bubble {
-				background: #ff4d4f;
+				background: linear-gradient(135deg, #ff6b6b 0%, #ff4d4f 100%);
 				color: #fff;
-				margin-left: 16rpx;
+				margin-left: 20rpx;
 				margin-right: 0;
-				border-bottom-right-radius: 4rpx;
+				border-radius: 20rpx 4rpx 20rpx 20rpx;
+				box-shadow: 0 4rpx 16rpx rgba(255, 77, 79, 0.25);
 			}
 		}
 
@@ -628,18 +618,20 @@
 			.message-bubble {
 				background: #fff;
 				color: #333;
-				margin-left: 16rpx;
+				margin-left: 20rpx;
 				margin-right: 0;
-				border-bottom-left-radius: 4rpx;
+				border-radius: 4rpx 20rpx 20rpx 20rpx;
+				box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
 			}
 		}
 
 		.avatar {
-			width: 72rpx;
-			height: 72rpx;
+			width: 80rpx;
+			height: 80rpx;
 			border-radius: 50%;
 			flex-shrink: 0;
 			background: #ddd;
+			box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
 		}
 
 		.message-wrapper {
@@ -648,28 +640,30 @@
 			max-width: 70%;
 
 			.message-bubble {
-				padding: 20rpx 28rpx;
-				border-radius: 24rpx;
+				padding: 24rpx 32rpx;
 				word-wrap: break-word;
 				word-break: break-all;
 
 				.message-text {
-					font-size: 28rpx;
-					line-height: 1.6;
+					font-size: 30rpx;
+					line-height: 1.5;
+					word-break: break-all;
 				}
 			}
 
 			.read-status {
-				padding: 8rpx 0;
+				padding: 8rpx 4rpx;
 				display: flex;
 				justify-content: flex-end;
 
 				.read-text {
 					font-size: 22rpx;
-					color: #999;
+					color: #ff4d4f;
+					font-weight: 500;
 
 					&.read {
 						color: #999;
+						font-weight: normal;
 					}
 				}
 			}
@@ -678,6 +672,7 @@
 
 	.empty-state {
 		display: flex;
+		flex-direction: column;
 		justify-content: center;
 		align-items: center;
 		height: 400rpx;
@@ -685,42 +680,57 @@
 		.empty-text {
 			font-size: 28rpx;
 			color: #999;
+			margin-top: 20rpx;
 		}
 	}
 
 	.chat-footer {
-		background: #fff;
-		border-top: 1rpx solid #eee;
-		padding: 16rpx 20rpx;
-		padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+		background: #fafafa;
+		border-top: 1rpx solid rgba(0, 0, 0, 0.05);
+		padding: 20rpx 24rpx;
+		padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
 
 		.input-wrapper {
 			display: flex;
 			align-items: center;
+			gap: 16rpx;
 
 			.message-input {
 				flex: 1;
-				padding: 16rpx 28rpx;
-				background: #f5f5f5;
-				border: none;
-				border-radius: 8rpx;
+				height: 72rpx;
+				padding: 0 36rpx;
+				background: #fff;
+				border: 1rpx solid rgba(0, 0, 0, 0.08);
+				border-radius: 36rpx;
 				font-size: 30rpx;
 				box-sizing: border-box;
-				line-height: 1.5;
+				line-height: 72rpx;
+				box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 			}
 
 			.send-btn {
-				width: 120rpx;
-				height: 88rpx;
-				margin-left: 20rpx;
-				background: #ff4d4f;
+				height: 72rpx;
+				padding: 0 40rpx;
+				background: linear-gradient(135deg, #ff6b6b 0%, #ff4d4f 100%);
 				color: #fff;
 				border: none;
-				border-radius: 8rpx;
-				font-size: 30rpx;
-				line-height: 88rpx;
+				border-radius: 36rpx;
+				font-size: 28rpx;
+				font-weight: 500;
+				line-height: 72rpx;
 				text-align: center;
 				flex-shrink: 0;
+				box-shadow: 0 4rpx 12rpx rgba(255, 77, 79, 0.3);
+				transition: transform 0.1s ease;
+
+				&:active {
+					transform: scale(0.96);
+				}
+
+				&[disabled] {
+					background: #ccc;
+					box-shadow: none;
+				}
 			}
 		}
 	}

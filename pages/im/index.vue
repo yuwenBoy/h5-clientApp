@@ -225,44 +225,56 @@ export default {
 <style lang="scss" scoped>
 .message-list {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: #ededed;
 }
 
 .message-container {
-  padding: 20rpx;
+  padding: 24rpx 20rpx;
 }
 
 .message-item {
   display: flex;
   align-items: center;
   background: #fff;
-  padding: 24rpx;
-  border-radius: 16rpx;
+  padding: 28rpx 24rpx;
+  border-radius: 20rpx;
   margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  
+  &:active {
+    transform: scale(0.98);
+    box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.06);
+  }
   
   .avatar-wrapper {
     position: relative;
-    margin-right: 24rpx;
+    margin-right: 28rpx;
     flex-shrink: 0;
     
     .avatar {
-      width: 100rpx;
-      height: 100rpx;
+      width: 108rpx;
+      height: 108rpx;
       border-radius: 50%;
+      box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
     }
     
     .unread-badge {
       position: absolute;
-      top: 0;
-      right: 0;
-      background: #ff4d4f;
+      top: -8rpx;
+      right: -8rpx;
+      background: linear-gradient(135deg, #ff6b6b 0%, #ff4d4f 100%);
       color: #fff;
       font-size: 20rpx;
-      padding: 4rpx 12rpx;
+      font-weight: 500;
+      padding: 2rpx 14rpx;
       border-radius: 20rpx;
-      min-width: 32rpx;
+      min-width: 36rpx;
+      height: 36rpx;
+      line-height: 32rpx;
       text-align: center;
-      transform: translate(25%, -25%);
+      box-shadow: 0 2rpx 8rpx rgba(255, 77, 79, 0.4);
+      border: 2rpx solid #fff;
     }
   }
   
@@ -274,17 +286,22 @@ export default {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12rpx;
+      margin-bottom: 14rpx;
       
       .name {
         font-size: 32rpx;
-        font-weight: bold;
-        color: #333;
+        font-weight: 600;
+        color: #222;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 70%;
       }
       
       .time {
-        font-size: 24rpx;
-        color: #999;
+        font-size: 22rpx;
+        color: #aaa;
+        flex-shrink: 0;
       }
     }
     
@@ -295,11 +312,12 @@ export default {
       
       .last-message {
         font-size: 28rpx;
-        color: #666;
+        color: #777;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         flex: 1;
+        line-height: 1.4;
       }
     }
   }
@@ -314,11 +332,12 @@ export default {
   
   .empty-icon {
     font-size: 120rpx;
-    margin-bottom: 20rpx;
+    margin-bottom: 24rpx;
+    opacity: 0.6;
   }
   
   .empty-text {
-    font-size: 28rpx;
+    font-size: 30rpx;
     color: #999;
   }
 }
