@@ -242,12 +242,13 @@ export default {
        return this.storeInfo.min_order_amount || 30
      },
      canSubmit() {
-       return parseFloat(this.finalTotal) >= this.minOrderAmount && this.defaultAddress
+       // 起送价按商品金额判断（与服务端口径一致，不含配送费）
+       return parseFloat(this.goodsTotal) >= this.minOrderAmount && this.defaultAddress
      },
      submitBtnText() {
        if (!this.defaultAddress) return '请选择地址'
-       if (parseFloat(this.finalTotal) < this.minOrderAmount) {
-         return `差¥${(this.minOrderAmount - parseFloat(this.finalTotal)).toFixed(2)}起送`
+       if (parseFloat(this.goodsTotal) < this.minOrderAmount) {
+         return `差¥${(this.minOrderAmount - parseFloat(this.goodsTotal)).toFixed(2)}起送`
        }
        return '提交订单'
      }
@@ -328,7 +329,9 @@ export default {
          goods:JSON.stringify(this.cartList.map(item => ({
            productId: item.productId,
            productName: item.name,
-           specName: item.specName || '',
+           specId: item.specId || null,
+           specName: item.specText || '',
+           attributes: item.selectedOptions || null,
            price: item.price,
            count: item.count
          }))),
@@ -341,10 +344,15 @@ export default {
          finalTotal: this.finalTotal
        }
  
-      const res = await this.$request.post(this.$apis.order.create, orderData)
-      
-      // 调试：打印创建订单接口返回
-      console.log('创建订单接口返回:', res)
+      let res
+      try {
+        res = await this.$request.post(this.$apis.order.create, orderData)
+      } catch (err) {
+        // 服务端校验失败（金额变化/商品下架/未达起送价等）
+        const message = (err && err.data && err.data.message) || '下单失败，请稍后重试'
+        uni.showToast({ title: message, icon: 'none' })
+        return
+      }
       
       // 兼容多种返回格式
       const isSuccess = res.code === 0 || res.code === 200 || res.success === true

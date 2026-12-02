@@ -70,7 +70,7 @@
  					<view v-for="(cat, cIndex) in categories" :key="cIndex" class="cat-section">
  						<view class="cat-title">{{ cat.name }}</view>
  						<view v-for="(goods, gIndex) in cat.goods" :key="gIndex" class="goods-item" @click="goToDetail(goods)">
- 							<image class="goods-img" :src="goods.img" mode="aspectFill" />
+ 							<image class="goods-img" :src="goods.img || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" @error="goods.img = $utils.GOODS_IMAGE_PLACEHOLDER" />
  							<view class="goods-info">
  								<view class="goods-name">{{ goods.name }}</view>
  								<view class="goods-sales">月售 {{ goods.sales }}</view>
@@ -185,7 +185,7 @@
  				</view>
  				<scroll-view class="cart-list" scroll-y>
  					<view v-for="(item, index) in cartList" :key="index" class="cart-item">
- 						<image class="item-img" :src="item.img" mode="aspectFill" />
+ 						<image class="item-img" :src="item.img || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" @error="item.img = $utils.GOODS_IMAGE_PLACEHOLDER" />
  						<view class="item-info">
  							<text class="item-name">{{ item.name }}</text>
  							<text class="item-spec" v-if="item.specText">{{ item.specText }}</text>
@@ -230,7 +230,7 @@
  			<view class="mask" @click="closeSpecPopup"></view>
  			<view class="spec-content">
  				<view class="spec-header">
- 					<image class="good-img" :src="currentGood ? currentGood.img : ''" mode="aspectFill" />
+ 					<image class="good-img" :src="(currentGood && currentGood.img) || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" @error="currentGood && (currentGood.img = $utils.GOODS_IMAGE_PLACEHOLDER)" />
  					<view class="good-info">
  						<view class="good-name">{{ currentGood ? currentGood.name : '' }}</view>
  						<view class="good-price">¥{{ currentPrice }}</view>

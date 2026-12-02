@@ -21,7 +21,7 @@
        <view class="swiper-wrap">
          <swiper class="swiper" :indicator-dots="true" circular :autoplay="false">
            <swiper-item v-for="(img, idx) in images" :key="idx">
-             <image class="swiper-img" :src="img" mode="aspectFill" @click="previewImage(idx)" />
+             <image class="swiper-img" :src="imgFallback[idx] || img || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" @click="previewImage(idx)" @error="$set(imgFallback, idx, $utils.GOODS_IMAGE_PLACEHOLDER)" />
            </swiper-item>
          </swiper>
        </view>
@@ -123,7 +123,7 @@
         </view>
         <scroll-view scroll-y class="cart-list">
           <view class="cart-item" v-for="(item, index) in cartList" :key="index">
-            <image :src="item.img" class="item-img" mode="aspectFill" />
+            <image :src="item.img || $utils.GOODS_IMAGE_PLACEHOLDER" class="item-img" mode="aspectFill" @error="item.img = $utils.GOODS_IMAGE_PLACEHOLDER" />
             <view class="item-info">
               <text class="item-name">{{ item.name }}</text>
               <text class="item-spec" v-if="item.specText">{{ item.specText }}</text>
@@ -174,6 +174,7 @@ export default {
      showAllParams: false,
 
      goodsInfoFromStore: null,
+     imgFallback: {},
      showAddCartAnimation: false,
      animationStyle: {},
      cartList: [],
@@ -307,7 +308,7 @@ export default {
            sales: 0,
            stock: parseInt(defaultSpec.stock || 999),
            image: this.$utils.processImageUrl(basicInfo.imageUrl),
-           images: [this.$utils.processImageUrl(basicInfo.imageUrl)],
+           images: (basicInfo.imageUrl || '').split(',').filter(Boolean).map(url => this.$utils.processImageUrl(url)),
            description: basicInfo.description || '',
            storeId: basicInfo.storeId,
            defaultSpec: defaultSpec

@@ -218,6 +218,9 @@ let processImageUrl = function(url) {
 	return url.replace('image.jxxqz.com', '192.168.124.25')
 }
 
+// 商品图片缺省占位图（浅灰底 + 图片图标，无图或加载失败时使用）
+const GOODS_IMAGE_PLACEHOLDER = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2Y1ZjZmNyIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M5Y2NkMiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9Ijc4IiBjeT0iNzQiIHI9IjE1Ii8+PHBhdGggZD0iTTM0IDE1OGw0Ni01MiAzMiAzNiAyMi0yNiAzMiAzNCIvPjwvZz48L3N2Zz4='
+
 // ==================== 倒计时相关工具 ====================
 
 // 倒计时过期时间（毫秒），默认15分钟
@@ -408,6 +411,7 @@ export default {
 	isPhone,
 	isCode,
 	processImageUrl,
+	GOODS_IMAGE_PLACEHOLDER,
 	// 倒计时工具
 	calculateExpireTime,
 	formatCountdown,
