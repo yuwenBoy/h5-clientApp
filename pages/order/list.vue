@@ -546,7 +546,7 @@ export default {
         success: async (res) => {
           if (res.confirm) {
             try {
-              const result = await this.$request.post('/order/confirm-receipt', { 
+              const result = await this.$request.post('/client/order/confirm-receipt', {
                 orderId: order.id 
               })
               if (result.code === 0 || result.success) {
@@ -719,11 +719,11 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-$primary: #ff6b35;
+$primary: $app-primary;
 
 .order-list-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: $app-bg;
   display: flex;
   flex-direction: column;
 }
@@ -736,12 +736,13 @@ $primary: #ff6b35;
   position: sticky;
   top: 0;
   z-index: 100;
+  border-bottom: 1rpx solid $app-line;
 
   .tab-item {
     flex: 1;
     text-align: center;
     font-size: 28rpx;
-    color: #666;
+    color: $app-text-secondary;
     padding: 16rpx 0;
     position: relative;
     display: flex;
@@ -749,8 +750,8 @@ $primary: #ff6b35;
     justify-content: center;
 
     &.active {
-      color: #333;
-      font-weight: bold;
+      color: $app-text;
+      font-weight: 700;
 
       &::after {
         content: "";
@@ -758,15 +759,15 @@ $primary: #ff6b35;
         bottom: 0;
         left: 50%;
         transform: translateX(-50%);
-        width: 40rpx;
+        width: 44rpx;
         height: 6rpx;
-        background: $primary;
-        border-radius: 3rpx;
+        background: $app-gradient;
+        border-radius: 6rpx;
       }
     }
     
     .badge {
-      background: #ff4d4f;
+      background: $app-danger;
       color: #fff;
       font-size: 20rpx;
       min-width: 32rpx;
@@ -800,28 +801,30 @@ $primary: #ff6b35;
 
   .empty-text {
     font-size: 28rpx;
-    color: #999;
+    color: $app-text-tertiary;
     margin-bottom: 40rpx;
   }
 
   .empty-btn {
     width: 240rpx;
-    height: 70rpx;
-    background: $primary;
+    height: 76rpx;
+    background: $app-gradient-btn;
     color: #fff;
     font-size: 28rpx;
-    border-radius: 35rpx;
+    font-weight: 600;
+    border-radius: 999rpx;
     border: none;
+    box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
   }
 }
 
 // 订单卡片
 .order-card {
   background: #fff;
-  border-radius: 16rpx;
-  margin: 0 20rpx 20rpx;
+  border-radius: $app-radius-lg;
+  margin: 20rpx 24rpx;
   padding: 30rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+  box-shadow: $app-shadow-card;
 
   // 倒计时提示
   .countdown-tips {
@@ -831,13 +834,13 @@ $primary: #ff6b35;
       display: flex;
       align-items: center;
       padding: 16rpx 20rpx;
-      background: linear-gradient(135deg, #FFF7E6 0%, #FFF3E0 100%);
-      border-radius: 12rpx;
-      border: 1rpx solid #FFE0B2;
+      background: #fff8ec;
+      border-radius: $app-radius-sm;
+      border: 1rpx solid #ffe9c2;
       
       &.countdown-warning {
-        background: linear-gradient(135deg, #FFEBEE 0%, #FFCDD2 100%);
-        border-color: #EF9A9A;
+        background: #fff1ef;
+        border-color: #ffd3cb;
         animation: pulse-warning 1.5s ease-in-out infinite;
       }
       
@@ -848,7 +851,7 @@ $primary: #ff6b35;
       
       .countdown-text {
         font-size: 24rpx;
-        color: #E65100;
+        color: #b45309;
         flex: 1;
       }
     }
@@ -863,12 +866,13 @@ $primary: #ff6b35;
 
     .order-no {
       font-size: 26rpx;
-      color: #666;
+      color: $app-text-tertiary;
     }
 
     .order-status {
       font-size: 26rpx;
-      color: #333;
+      color: $app-primary;
+      font-weight: 600;
     }
   }
 
@@ -881,21 +885,21 @@ $primary: #ff6b35;
     .store-logo {
       width: 48rpx;
       height: 48rpx;
-      border-radius: 8rpx;
+      border-radius: $app-radius-sm;
       margin-right: 16rpx;
     }
 
     .store-name {
       font-size: 28rpx;
-      color: #333;
-      font-weight: bold;
+      color: $app-text;
+      font-weight: 700;
       flex: 1;
     }
   }
 
   // 商品列表
   .goods-list {
-    border-top: 1rpx dashed #eee;
+    border-top: 1rpx dashed $app-line;
     padding-top: 20rpx;
     margin-bottom: 24rpx;
 
@@ -908,7 +912,7 @@ $primary: #ff6b35;
       .goods-img {
         width: 80rpx;
         height: 80rpx;
-        border-radius: 8rpx;
+        border-radius: $app-radius-sm;
         margin-right: 20rpx;
         flex-shrink: 0;
       }
@@ -919,7 +923,7 @@ $primary: #ff6b35;
       }
 
       .goods-name {
-        color: #333;
+        color: $app-text;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -927,20 +931,20 @@ $primary: #ff6b35;
 
       .goods-spec {
         font-size: 22rpx;
-        color: #999;
+        color: $app-text-tertiary;
         margin-top: 4rpx;
       }
 
       .goods-count {
-        color: #999;
+        color: $app-text-tertiary;
         margin: 0 20rpx;
         min-width: 60rpx;
         text-align: center;
       }
 
       .goods-price {
-        color: #333;
-        font-weight: bold;
+        color: $app-text;
+        font-weight: 700;
         min-width: 100rpx;
         text-align: right;
       }
@@ -949,7 +953,7 @@ $primary: #ff6b35;
     .more-goods {
       padding: 10rpx 0 0 100rpx;
       font-size: 24rpx;
-      color: #999;
+      color: $app-text-tertiary;
     }
   }
 
@@ -959,23 +963,23 @@ $primary: #ff6b35;
     justify-content: space-between;
     align-items: center;
     padding-top: 20rpx;
-    border-top: 1rpx solid #f0f0f0;
+    border-top: 1rpx solid $app-line;
 
     .total-info {
       display: flex;
       align-items: baseline;
       font-size: 24rpx;
-      color: #999;
+      color: $app-text-tertiary;
 
       .total-label {
         margin-left: 16rpx;
-        color: #333;
+        color: $app-text-secondary;
       }
 
       .total-price {
-        color: $primary;
+        color: $app-primary;
         font-size: 32rpx;
-        font-weight: bold;
+        font-weight: 700;
       }
     }
 
@@ -985,21 +989,22 @@ $primary: #ff6b35;
 
       .order-btn {
         height: 60rpx;
-        padding: 0 24rpx;
+        padding: 0 26rpx;
         font-size: 24rpx;
-        border-radius: 30rpx;
+        border-radius: 999rpx;
         border: none;
         line-height: 60rpx;
 
         &.line {
           background: #fff;
-          border: 2rpx solid #ccc;
-          color: #666;
+          border: 2rpx solid $app-line;
+          color: $app-text-secondary;
         }
 
         &.primary {
-          background: $primary;
+          background: $app-gradient-btn;
           color: #fff;
+          font-weight: 600;
         }
         
         &::after {
@@ -1015,7 +1020,7 @@ $primary: #ff6b35;
   text-align: center;
   padding: 30rpx 0;
   font-size: 24rpx;
-  color: #999;
+  color: $app-text-tertiary;
 }
 
 // 即将超时脉冲动画

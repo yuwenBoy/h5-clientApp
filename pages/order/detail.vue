@@ -828,16 +828,16 @@
 </script>
 
 <style lang="scss" scoped>
-	$primary: #ff6b35;
-	$success: #34c759;
-	$warning: #ff9500;
-	$danger: #ff3b30;
-	$text-primary: #333;
-	$text-secondary: #666;
-	$text-hint: #999;
+	$primary: $app-primary;
+	$success: $app-success;
+	$warning: $app-accent;
+	$danger: $app-danger;
+	$text-primary: $app-text;
+	$text-secondary: $app-text-secondary;
+	$text-hint: $app-text-tertiary;
 
 	.order-detail {
-		background: #f5f5f5;
+		background: $app-bg;
 		min-height: 100vh;
 		padding-bottom: 160rpx;
 	}
@@ -857,11 +857,11 @@
 		z-index: 999;
 
 		&.nav-scrolled {
-			box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
+			box-shadow: 0 4rpx 16rpx rgba(23, 24, 28, 0.06);
 
 			.nav-status {
 				font-size: 30rpx;
-				color: #333;
+				color: $app-text;
 			}
 		}
 
@@ -882,7 +882,8 @@
 			flex: 1;
 			text-align: left;
 			font-size: 30rpx;
-			color: #333;
+			font-weight: 600;
+			color: $app-text;
 		}
 
 		.nav-right {
@@ -904,53 +905,69 @@
 	}
 
 	.status-bar {
-		padding: 30rpx;
-		background: #fff;
+		padding: 44rpx 30rpx 88rpx;
+		background: $app-gradient;
+		position: relative;
+		overflow: hidden;
+
+		&::after {
+			content: '';
+			position: absolute;
+			right: -60rpx;
+			top: -80rpx;
+			width: 260rpx;
+			height: 260rpx;
+			border-radius: 50%;
+			background: rgba(255, 255, 255, 0.12);
+		}
 
 		.status-row {
 			display: flex;
 			align-items: center;
 			justify-content: flex-start;
+			position: relative;
+			z-index: 1;
 		}
 
 		.status-text {
-			font-size: 40rpx;
-			color: #333;
+			font-size: 42rpx;
+			font-weight: 700;
+			color: #fff;
 		}
 
 		.status-arrow {
 			font-size: 36rpx;
-			color: $text-secondary;
+			color: rgba(255, 255, 255, 0.85);
 			margin-left: 8rpx;
 		}
 
 		&.status-finish {
 			.status-text {
-				color: $text-primary;
+				color: #fff;
 			}
 		}
 
 		&.status-unpaid {
 			.status-text {
-				color: $primary;
+				color: #fff;
 			}
 		}
 
 		&.status-pending {
 			.status-text {
-				color: $warning;
+				color: #fff;
 			}
 		}
 
 		&.status-delivering {
 			.status-text {
-				color: #5856d6;
+				color: #fff;
 			}
 		}
 
 		&.status-cancel {
 			.status-text {
-				color: $text-hint;
+				color: rgba(255, 255, 255, 0.8);
 			}
 		}
 	}
@@ -958,7 +975,11 @@
 	.address-bar {
 		background: #fff;
 		padding: 30rpx;
-		border-top: 1rpx solid #f5f5f5;
+		margin: -48rpx 24rpx 20rpx;
+		border-radius: $app-radius-lg;
+		position: relative;
+		z-index: 2;
+		box-shadow: $app-shadow-card;
 
 		.address-info {
 			display: flex;
@@ -966,7 +987,7 @@
 
 			.address-title {
 				font-size: 26rpx;
-				color: #333;
+				color: $app-text-secondary;
 				margin-right: 16rpx;
 				flex-shrink: 0;
 				font-weight: 500;
@@ -986,7 +1007,9 @@
 		padding: 24rpx 30rpx;
 		display: flex;
 		gap: 40rpx;
-		border-bottom: 1rpx solid #f5f5f5;
+		margin: 0 24rpx 20rpx;
+		border-radius: $app-radius-lg;
+		box-shadow: $app-shadow-card;
 
 		.action-item {
 			display: flex;
@@ -1008,9 +1031,10 @@
 
 	.section-card {
 		background: #fff;
-		margin: 20rpx;
-		border-radius: 16rpx;
+		margin: 0 24rpx 20rpx;
+		border-radius: $app-radius-lg;
 		padding: 24rpx;
+		box-shadow: $app-shadow-card;
 
 		.card-header {
 			display: flex;
@@ -1020,7 +1044,7 @@
 
 			.card-title {
 				font-size: 30rpx;
-				font-weight: bold;
+				font-weight: 700;
 				color: $text-primary;
 			}
 
@@ -1045,12 +1069,12 @@
 		display: flex;
 		align-items: center;
 		padding: 24rpx 0;
-		border-bottom: 1rpx solid #f5f5f5;
+		border-bottom: 1rpx solid $app-line;
 		margin-bottom: 16rpx;
 
 		.store-name {
 			font-size: 32rpx;
-			font-weight: bold;
+			font-weight: 700;
 			color: $text-primary;
 			flex: 1;
 		}
@@ -1067,7 +1091,7 @@
 		.goods-item {
 			display: flex;
 			padding: 20rpx 0;
-			border-bottom: 1rpx solid #f5f5f5;
+			border-bottom: 1rpx solid $app-line;
 
 			&:last-child {
 				border-bottom: none;
@@ -1076,9 +1100,9 @@
 			.goods-img {
 				width: 140rpx;
 				height: 140rpx;
-				border-radius: 12rpx;
+				border-radius: $app-radius-md;
 				margin-right: 20rpx;
-				background: #f5f5f5;
+				background: $app-bg;
 			}
 
 			.goods-info {
@@ -1109,7 +1133,7 @@
 
 					.goods-price {
 						font-size: 30rpx;
-						font-weight: bold;
+						font-weight: 700;
 						color: $primary;
 					}
 
@@ -1143,7 +1167,7 @@
 
 				&.total {
 					font-size: 32rpx;
-					font-weight: bold;
+					font-weight: 700;
 					color: $primary;
 				}
 			}
@@ -1151,7 +1175,7 @@
 
 		.price-divider {
 			height: 1rpx;
-			background: #eee;
+			background: $app-line;
 			margin: 16rpx 0;
 		}
 
@@ -1174,7 +1198,7 @@
 			display: flex;
 			justify-content: space-between;
 			padding: 16rpx 0;
-			border-bottom: 1rpx solid #f5f5f5;
+			border-bottom: 1rpx solid $app-line;
 
 			&:last-child {
 				border-bottom: none;
@@ -1220,11 +1244,12 @@
 
 	.service-card {
 		background: #fff;
-		margin: 20rpx;
-		border-radius: 16rpx;
+		margin: 0 24rpx 20rpx;
+		border-radius: $app-radius-lg;
 		padding: 24rpx;
 		display: flex;
 		justify-content: space-around;
+		box-shadow: $app-shadow-card;
 
 		.service-item {
 			display: flex;

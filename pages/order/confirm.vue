@@ -18,7 +18,7 @@
         <text class="add-icon">+</text>
         <text class="add-text">添加收货地址</text>
       </view>
-      <uni-icons type="right" size="14" color="#999" class="arrow" />
+      <uni-icons type="right" size="14" color="#ffffff" class="arrow" />
     </view>
 
     <!-- 2. 送达时间 -->
@@ -31,7 +31,7 @@
       </view>
       <view class="time-right">
         <text class="sub-text">{{ selectedTime.subText }}</text>
-        <uni-icons type="right" size="14" color="#999" />
+        <uni-icons type="right" size="14" color="#a6abb5" />
       </view>
     </view>
 
@@ -91,7 +91,7 @@
         <text class="remark-text" :class="{ empty: !remark }">
           {{ remark || '口味、偏好等要求' }}
         </text>
-        <uni-icons type="right" size="14" color="#999" />
+        <uni-icons type="right" size="14" color="#a6abb5" />
       </view>
     </view>
 
@@ -160,7 +160,7 @@
       <view class="time-popup">
         <view class="popup-header">
           <text>选择送达时间</text>
-          <uni-icons type="closeempty" size="18" color="#999" @click="$refs.timePopup.close()" />
+          <uni-icons type="closeempty" size="18" color="#a6abb5" @click="$refs.timePopup.close()" />
         </view>
         <view class="time-list">
           <view 
@@ -172,7 +172,7 @@
           >
             <text class="time-text">{{ time.text }}</text>
             <text class="time-sub">{{ time.subText }}</text>
-            <uni-icons v-if="selectedTime.value === time.value" type="checkmarkempty" size="18" color="#ff6b35" />
+            <uni-icons v-if="selectedTime.value === time.value" type="checkmarkempty" size="18" color="#ff5d3a" />
           </view>
         </view>
       </view>
@@ -217,6 +217,7 @@ export default {
        ],
        storeInfo: {}, // 从缓存取
        cartList: [],  // 从缓存取
+       storeId: null,
        deliveryFee: 0,
        discount: 0,
        couponDiscount: 0,
@@ -254,12 +255,27 @@ export default {
      }
    },
    onLoad(options) {
+     this.storeId = this.resolveStoreId(options)
      this.checkLogin()
      this.getDefaultAddress()
      this.getCartData()
      this.getStoreData()
+     this.refreshStoreInfo()
    },
    methods: {
+     // 兼容 ?storeId= 与 ?params= 两种入参
+     resolveStoreId(options) {
+       if (options && options.storeId) return options.storeId
+       if (options && options.params) {
+         try {
+           return JSON.parse(options.params).storeId || null
+         } catch (e) {}
+         try {
+           return JSON.parse(decodeURIComponent(options.params)).storeId || null
+         } catch (e) {}
+       }
+       return null
+     },
      // 登录校验
      checkLogin() {
        const token = this.$utils.getStorage('token')
@@ -280,19 +296,33 @@ export default {
        this.defaultAddress = result
      },
  
-    // 从缓存取购物车（从门店页加过来的）
+    // 从缓存取购物车（按门店隔离）
     getCartData() {
-      const cart = uni.getStorageSync('cartList') || []
-      this.cartList = cart
+      const key = this.storeId ? `cartList_${this.storeId}` : 'cartList'
+      this.cartList = uni.getStorageSync(key) || []
     },
 
-    // 从缓存取门店信息
+    // 从缓存取门店信息（按门店隔离）
     getStoreData() {
-      const store = uni.getStorageSync('storeInfo')
+      const key = this.storeId ? `storeInfo_${this.storeId}` : 'storeInfo'
+      const store = uni.getStorageSync(key)
       if (store) {
         this.storeInfo = store
         this.deliveryFee = store.delivery_fee || 0
       }
+    },
+
+    // 拉取门店实时信息，提交前复核营业状态
+    async refreshStoreInfo() {
+      if (!this.storeId) return
+      try {
+        const { result } = await this.$request.post(this.$apis.index.storeDetail, { storeId: this.storeId })
+        if (result && result.storeInfo) {
+          this.storeInfo = { ...this.storeInfo, ...result.storeInfo }
+          this.deliveryFee = this.storeInfo.delivery_fee || 0
+          uni.setStorageSync(`storeInfo_${this.storeId}`, this.storeInfo)
+        }
+      } catch (e) {}
     },
  
      selectAddress() {
@@ -316,6 +346,15 @@ export default {
  
      // 提交订单（最终版）
      async submitOrder() {
+       // 提交前复核门店营业状态
+       if (Number(this.storeInfo.status) === 4) {
+         uni.showToast({ title: '门店休息中，暂不接单', icon: 'none' })
+         return
+       }
+       if (this.storeInfo.is_open === false) {
+         uni.showToast({ title: '门店已打烊，暂不接单', icon: 'none' })
+         return
+       }
        if (!this.canSubmit) return
  
        const orderData = {
@@ -358,7 +397,7 @@ export default {
       const isSuccess = res.code === 0 || res.code === 200 || res.success === true
       if (isSuccess) {
         uni.showToast({ title: '订单创建成功' })
-        uni.removeStorageSync('cartList')
+        uni.removeStorageSync(this.storeId ? `cartList_${this.storeId}` : 'cartList')
         setTimeout(() => {
           uni.redirectTo({ url: `/pages/order/list` })
         }, 1500)
@@ -371,70 +410,70 @@ export default {
  </script>
 
 <style lang="scss" scoped>
-$primary: #ff6b35;
+$primary: $app-primary;
 
 .confirm-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: $app-bg;
   padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
 }
 
 // 1. 地址栏
 .address-section {
   position: relative;
-  background: #fff;
-  padding: 30rpx;
+  background: $app-gradient;
+  border-radius: 0 0 32rpx 32rpx;
+  padding: 34rpx 30rpx 40rpx;
   margin-bottom: 20rpx;
+  overflow: hidden;
+  box-shadow: 0 10rpx 24rpx rgba(255, 93, 58, 0.18);
   
   .address-bg {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 6rpx;
-    background: repeating-linear-gradient(
-      45deg,
-      $primary,
-      $primary 10rpx,
-      #fff 10rpx,
-      #fff 20rpx,
-      #5ac8fa 20rpx,
-      #5ac8fa 30rpx,
-      #fff 30rpx,
-      #fff 40rpx
-    );
+    top: -120rpx;
+    right: -80rpx;
+    left: auto;
+    width: 300rpx;
+    height: 300rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    background-image: none;
   }
   
   .address-content {
+    position: relative;
     .address-top {
       display: flex;
       align-items: center;
       margin-bottom: 16rpx;
       
       .address-tag {
-        padding: 4rpx 12rpx;
-        background: $primary;
+        padding: 4rpx 14rpx;
+        background: rgba(255, 255, 255, 0.24);
         color: #fff;
         font-size: 22rpx;
-        border-radius: 6rpx;
+        font-weight: 600;
+        border-radius: 999rpx;
         margin-right: 16rpx;
+        flex-shrink: 0;
       }
       
       .address-detail {
         flex: 1;
-        font-size: 32rpx;
-        font-weight: bold;
-        color: #333;
+        font-size: 34rpx;
+        font-weight: 700;
+        color: #fff;
         line-height: 1.4;
+        padding-right: 40rpx;
       }
     }
     
     .address-bottom {
-      padding-left: 68rpx;
+      padding-left: 0;
       
       .name, .phone {
-        font-size: 28rpx;
-        color: #666;
+        font-size: 26rpx;
+        color: rgba(255, 255, 255, 0.88);
         margin-right: 20rpx;
       }
     }
@@ -444,12 +483,13 @@ $primary: #ff6b35;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 40rpx;
+    padding: 30rpx 0;
+    position: relative;
     
     .add-icon {
       width: 48rpx;
       height: 48rpx;
-      background: $primary;
+      background: rgba(255, 255, 255, 0.24);
       color: #fff;
       font-size: 32rpx;
       border-radius: 50%;
@@ -461,7 +501,8 @@ $primary: #ff6b35;
     
     .add-text {
       font-size: 30rpx;
-      color: $primary;
+      font-weight: 600;
+      color: #fff;
     }
   }
   
@@ -479,8 +520,10 @@ $primary: #ff6b35;
   justify-content: space-between;
   align-items: center;
   background: #fff;
+  border-radius: $app-radius-lg;
   padding: 30rpx;
-  margin-bottom: 20rpx;
+  margin: 0 24rpx 20rpx;
+  box-shadow: $app-shadow-card;
   
   .time-left {
     display: flex;
@@ -488,17 +531,18 @@ $primary: #ff6b35;
     
     .label {
       font-size: 28rpx;
-      color: #333;
+      color: $app-text;
+      font-weight: 600;
       margin-right: 20rpx;
     }
     
     .value {
       font-size: 28rpx;
-      color: #333;
-      font-weight: bold;
+      color: $app-text;
+      font-weight: 700;
       
       &.fast {
-        color: $primary;
+        color: $app-primary;
       }
     }
   }
@@ -509,7 +553,7 @@ $primary: #ff6b35;
     
     .sub-text {
       font-size: 26rpx;
-      color: #999;
+      color: $app-text-tertiary;
       margin-right: 10rpx;
     }
   }
@@ -518,27 +562,29 @@ $primary: #ff6b35;
 // 3. 商品区域
 .goods-section {
   background: #fff;
+  border-radius: $app-radius-lg;
   padding: 30rpx;
-  margin-bottom: 20rpx;
+  margin: 0 24rpx 20rpx;
+  box-shadow: $app-shadow-card;
   
   .store-header {
     display: flex;
     align-items: center;
     padding-bottom: 20rpx;
-    border-bottom: 1rpx solid #f0f0f0;
+    border-bottom: 1rpx solid $app-line;
     margin-bottom: 20rpx;
     
     .store-icon {
       width: 48rpx;
       height: 48rpx;
-      border-radius: 8rpx;
+      border-radius: $app-radius-sm;
       margin-right: 16rpx;
     }
     
     .store-name {
       font-size: 28rpx;
-      color: #333;
-      font-weight: bold;
+      color: $app-text;
+      font-weight: 700;
     }
   }
   
@@ -550,8 +596,9 @@ $primary: #ff6b35;
       .goods-img {
         width: 120rpx;
         height: 120rpx;
-        border-radius: 8rpx;
+        border-radius: $app-radius-sm;
         margin-right: 20rpx;
+        background: $app-bg;
       }
       
       .goods-info {
@@ -562,13 +609,13 @@ $primary: #ff6b35;
         
         .goods-name {
           font-size: 28rpx;
-          color: #333;
+          color: $app-text;
           line-height: 1.4;
         }
         
         .goods-sku {
           font-size: 24rpx;
-          color: #999;
+          color: $app-text-tertiary;
         }
         
         .goods-bottom {
@@ -578,13 +625,13 @@ $primary: #ff6b35;
           
           .goods-price {
             font-size: 28rpx;
-            color: #333;
-            font-weight: bold;
+            color: $app-text;
+            font-weight: 700;
           }
           
           .goods-count {
             font-size: 26rpx;
-            color: #999;
+            color: $app-text-tertiary;
           }
         }
       }
@@ -594,7 +641,7 @@ $primary: #ff6b35;
   .fee-list {
     margin-top: 20rpx;
     padding-top: 20rpx;
-    border-top: 1rpx dashed #e0e0e0;
+    border-top: 1rpx dashed $app-line;
     
     .fee-item {
       display: flex;
@@ -603,15 +650,15 @@ $primary: #ff6b35;
       
       .fee-label {
         font-size: 26rpx;
-        color: #666;
+        color: $app-text-secondary;
       }
       
       .fee-value {
         font-size: 26rpx;
-        color: #333;
+        color: $app-text;
         
         &.free, &.discount {
-          color: $primary;
+          color: $app-primary;
         }
       }
     }
@@ -623,18 +670,18 @@ $primary: #ff6b35;
     align-items: center;
     margin-top: 20rpx;
     padding-top: 20rpx;
-    border-top: 1rpx solid #f0f0f0;
+    border-top: 1rpx solid $app-line;
     
     .total-label {
       font-size: 26rpx;
-      color: #666;
+      color: $app-text-secondary;
       margin-right: 20rpx;
     }
     
     .total-price {
       font-size: 36rpx;
-      color: $primary;
-      font-weight: bold;
+      color: $app-primary;
+      font-weight: 700;
     }
   }
 }
@@ -645,12 +692,15 @@ $primary: #ff6b35;
   justify-content: space-between;
   align-items: center;
   background: #fff;
+  border-radius: $app-radius-lg;
   padding: 30rpx;
-  margin-bottom: 20rpx;
+  margin: 0 24rpx 20rpx;
+  box-shadow: $app-shadow-card;
   
   .label {
     font-size: 28rpx;
-    color: #333;
+    color: $app-text;
+    font-weight: 600;
   }
   
   .remark-content {
@@ -662,7 +712,7 @@ $primary: #ff6b35;
     
     .remark-text {
       font-size: 26rpx;
-      color: #333;
+      color: $app-text;
       max-width: 400rpx;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -670,7 +720,7 @@ $primary: #ff6b35;
       margin-right: 10rpx;
       
       &.empty {
-        color: #999;
+        color: $app-text-tertiary;
       }
     }
   }
@@ -679,13 +729,15 @@ $primary: #ff6b35;
 // 5. 支付方式
 .pay-section {
   background: #fff;
+  border-radius: $app-radius-lg;
   padding: 30rpx;
-  margin-bottom: 20rpx;
+  margin: 0 24rpx 20rpx;
+  box-shadow: $app-shadow-card;
   
   .pay-title {
     font-size: 28rpx;
-    color: #333;
-    font-weight: bold;
+    color: $app-text;
+    font-weight: 700;
     margin-bottom: 20rpx;
   }
   
@@ -694,15 +746,16 @@ $primary: #ff6b35;
       display: flex;
       align-items: center;
       padding: 20rpx 0;
-      border-bottom: 1rpx solid #f5f5f5;
+      border-bottom: 1rpx solid $app-line;
       
       &:last-child {
         border-bottom: none;
+        padding-bottom: 0;
       }
       
       &.active {
         .pay-name {
-          color: $primary;
+          color: $app-primary;
         }
       }
       
@@ -715,13 +768,13 @@ $primary: #ff6b35;
       .pay-name {
         flex: 1;
         font-size: 28rpx;
-        color: #333;
+        color: $app-text;
       }
       
       .pay-check {
         width: 36rpx;
         height: 36rpx;
-        border: 2rpx solid #ccc;
+        border: 2rpx solid $app-line;
         border-radius: 50%;
         display: flex;
         align-items: center;
@@ -730,7 +783,7 @@ $primary: #ff6b35;
         .check-circle {
           width: 20rpx;
           height: 20rpx;
-          background: $primary;
+          background: $app-primary;
           border-radius: 50%;
         }
       }
@@ -752,7 +805,7 @@ $primary: #ff6b35;
   background: #fff;
   z-index: 100;
   padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1rpx solid #e5e5e5;
+  box-shadow: $app-shadow-float;
   
   .submit-content {
     display: flex;
@@ -775,20 +828,20 @@ $primary: #ff6b35;
       
       .total-label {
         font-size: 24rpx;
-        color: #666;
+        color: $app-text-secondary;
         margin-right: 8rpx;
       }
       
       .price-symbol {
-        font-size: 20rpx;
-        color: $primary;
-        font-weight: bold;
+        font-size: 22rpx;
+        color: $app-primary;
+        font-weight: 700;
       }
       
       .price-value {
-        font-size: 36rpx;
-        color: $primary;
-        font-weight: bold;
+        font-size: 38rpx;
+        color: $app-primary;
+        font-weight: 700;
         line-height: 1;
       }
     }
@@ -801,31 +854,33 @@ $primary: #ff6b35;
       
       text {
         font-size: 20rpx;
-        color: #999;
+        color: $app-text-tertiary;
       }
     }
   }
   
   .submit-btn {
     min-width: 180rpx;
-    height: 72rpx;
+    height: 76rpx;
     padding: 0 32rpx;
     margin: 0;
     margin-left: 20rpx;
-    background: $primary;
+    background: $app-gradient-btn;
     color: #fff;
     font-size: 28rpx;
-    font-weight: bold;
-    border-radius: 36rpx;
+    font-weight: 700;
+    border-radius: 999rpx;
     border: none;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     white-space: nowrap;
+    box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
     
     &.disabled {
-      background: #ccc;
+      background: #d9dce1;
+      box-shadow: none;
     }
     
     &:active {
@@ -837,7 +892,7 @@ $primary: #ff6b35;
 // 弹窗样式
 .time-popup {
   background: #fff;
-  border-radius: 20rpx 20rpx 0 0;
+  border-radius: 32rpx 32rpx 0 0;
   padding: 30rpx;
   
   .popup-header {
@@ -848,8 +903,8 @@ $primary: #ff6b35;
     
     text {
       font-size: 32rpx;
-      font-weight: bold;
-      color: #333;
+      font-weight: 700;
+      color: $app-text;
     }
   }
   
@@ -861,24 +916,24 @@ $primary: #ff6b35;
       display: flex;
       align-items: center;
       padding: 30rpx 0;
-      border-bottom: 1rpx solid #f5f5f5;
+      border-bottom: 1rpx solid $app-line;
       
       &.active {
         .time-text {
-          color: $primary;
+          color: $app-primary;
         }
       }
       
       .time-text {
         font-size: 30rpx;
-        color: #333;
+        color: $app-text;
         margin-right: 20rpx;
       }
       
       .time-sub {
         flex: 1;
         font-size: 26rpx;
-        color: #999;
+        color: $app-text-tertiary;
       }
     }
   }
@@ -886,14 +941,14 @@ $primary: #ff6b35;
 
 .remark-popup {
   background: #fff;
-  border-radius: 20rpx;
+  border-radius: $app-radius-lg;
   padding: 40rpx;
   width: 600rpx;
   
   .popup-title {
     font-size: 32rpx;
-    font-weight: bold;
-    color: #333;
+    font-weight: 700;
+    color: $app-text;
     text-align: center;
     margin-bottom: 30rpx;
   }
@@ -901,11 +956,11 @@ $primary: #ff6b35;
   .remark-input {
     width: 100%;
     height: 200rpx;
-    background: #f5f5f5;
-    border-radius: 12rpx;
+    background: $app-bg;
+    border-radius: $app-radius-md;
     padding: 20rpx;
     font-size: 28rpx;
-    color: #333;
+    color: $app-text;
     box-sizing: border-box;
   }
   
@@ -919,17 +974,18 @@ $primary: #ff6b35;
       margin: 0 10rpx;
       padding: 20rpx 0;
       font-size: 28rpx;
-      border-radius: 8rpx;
+      border-radius: 999rpx;
       border: none;
       
       &.btn-cancel {
-        background: #f5f5f5;
-        color: #666;
+        background: $app-bg;
+        color: $app-text-secondary;
       }
       
       &.btn-confirm {
-        background: $primary;
+        background: $app-gradient-btn;
         color: #fff;
+        font-weight: 700;
       }
     }
   }

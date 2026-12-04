@@ -1,7 +1,7 @@
 <template>
  	<view class="home-page">
+ 		<!-- 骨架屏改为覆盖层，页面真实结构始终挂载，避免骨架消失前后布局跳变 -->
  		<home-skeleton v-if="pageLoading || isLocating" />
- 		<template v-else>
  			<view class="search-bar-sticky">
  				<view class="search-box" @click="toSearchPage">
  					<uni-icons type="search" size="18" color="#999" />
@@ -93,7 +93,6 @@
 					</view>
  				</view>
  			</mescroll-uni>
- 		</template>
  	</view>
  </template>
  
@@ -152,10 +151,10 @@ const DEFAULT_LNG = 116.4074;
  		this.syncLocationFromStorage();
  	},
  	methods: {
-			// 用户手动选过地址后，不再用 GPS 覆盖
+			// 用户手动选过地址后，不再用 GPS 覆盖（即使所选地址没有坐标，也尊重用户选择）
 			isUserSelectedLocation() {
 				const loc = uni.getStorageSync('locationInfo');
-				return !!(loc && loc.source === 'user' && loc.lat != null && loc.lng != null);
+				return !!(loc && loc.source === 'user');
 			},
 
 			applyCachedUserLocation() {
@@ -174,7 +173,16 @@ const DEFAULT_LNG = 116.4074;
 			// 开始定位流程
 			startLocationProcess() {
 				// 已有用户选择的收货地址：直接用，不重新 GPS（避免把门店距离刷回旧位置）
-				if (this.isUserSelectedLocation() && this.applyCachedUserLocation()) {
+				if (this.isUserSelectedLocation()) {
+					if (!this.applyCachedUserLocation()) {
+						// 用户选的地址没有经纬度：清空旧坐标，距离显示未知，也不再用 GPS/IP 替代
+						this.latitude = null;
+						this.longitude = null;
+						const loc = uni.getStorageSync('locationInfo') || {};
+						this.currentLocation = loc.name || this.currentLocation;
+						// 尝试按地址文本补全坐标，成功后距离即可正常计算
+						this.backfillLocationCoords(loc);
+					}
 					this.isLocating = false;
 					this.isLocationReady = true;
 					this.canHideSkeleton = true;
@@ -369,11 +377,11 @@ const DEFAULT_LNG = 116.4074;
 					// 使用后端返回的精确坐标（如果有）
 					const lat = data.latitude || DEFAULT_LAT;
 					const lng = data.longitude || DEFAULT_LNG;
-					// 仅显示省/市/区主定位，丢弃街道门牌等详细副信息
+					// 仅显示省/市/区主定位，丢弃街道门牌等详细副信息；直辖市省、市同名，连续重复去重
 					const parts = [];
-					if (data.province) parts.push(data.province);
-					if (data.city) parts.push(data.city);
-					if (data.district) parts.push(data.district);
+					[data.province, data.city, data.district].forEach(p => {
+						if (p && parts[parts.length - 1] !== p) parts.push(p);
+					});
 					const address = parts.join('') || data.district || data.city || data.province || '定位成功';
 					this.setLocationSilent(lat, lng, address);
 				}
@@ -405,8 +413,8 @@ const DEFAULT_LNG = 116.4074;
 				},
 				fail: (err) => {
 					console.error("uni.getLocation失败:", err);
-					// 尝试IP定位
-					this.tryIpLocation(39.920279,116.612075);
+					// GPS不可用：走真正的IP定位；不要伪造GPS坐标，否则地址和门店距离都是按假坐标算的
+					this.tryIpLocation();
 				}
 			});
 		},
@@ -464,9 +472,10 @@ const DEFAULT_LNG = 116.4074;
 		parseOsmAddress(data) {
 			const addr = data.address || {};
 			const parts = [];
-			if (addr.state) parts.push(addr.state);       // 省
-			if (addr.city) parts.push(addr.city);         // 市
-			if (addr.town) parts.push(addr.town);         // 县/城镇（兜底，避免只有省市）
+			const pushPart = (p) => { if (p && parts[parts.length - 1] !== p) parts.push(p); }; // 直辖市省、市同名去重
+			pushPart(addr.state);       // 省
+			pushPart(addr.city);        // 市
+			pushPart(addr.town);        // 县/城镇（兜底，避免只有省市）
 			if (addr.village) !parts.length && parts.push(addr.village); // 兜底
 			// 至少要有 省+市 或 市+区县 的级别，不足时补 suburb（但不拼街道）
 			if (parts.length <= 1 && addr.suburb) parts.push(addr.suburb);
@@ -479,7 +488,9 @@ const DEFAULT_LNG = 116.4074;
 		// 3) 级别词之后带了街道/门牌/小区/大厦等副信息 → 仅保留到级别词
 		trimToMainLocation(address) {
 			if (!address) return address;
-			const str = String(address).trim();
+			let str = String(address).trim();
+			// 折叠连续重复的行政级别前缀（如缓存里的「北京市北京市朝阳区」→「北京市朝阳区」）
+			str = str.replace(/^(.{2,10}?(?:省|市|自治区|自治州|特别行政区))\1/, '$1');
 			// 行政级别词（必须完整匹配，避免把"未来时大厦"中的"厦"等单字当级别词）
 			const levelReg = /(特别行政区|自治区|自治州|省|市|盟|区|县|旗|林区)/g;
 			const levelMatches = [];
@@ -556,9 +567,12 @@ const DEFAULT_LNG = 116.4074;
 				success: (res) => {
 					const address = addressList[res.tapIndex];
 					if (address) {
+						// 无经纬度的地址不再伪造默认坐标，交给接口返回未知距离
+						const lat = parseFloat(address.latitude);
+						const lng = parseFloat(address.longitude);
 						this.setLocation(
-							parseFloat(address.latitude) || DEFAULT_LAT,
-							parseFloat(address.longitude) || DEFAULT_LNG,
+							isNaN(lat) ? null : lat,
+							isNaN(lng) ? null : lng,
 							address.detailAddress || address.address
 						);
 					}
@@ -580,7 +594,8 @@ const DEFAULT_LNG = 116.4074;
 			const isFirstLocation = !this.firstLocationSet;
 			this.firstLocationSet = true;
 			
-			uni.setStorageSync('locationInfo', { name, lat, lng });
+			// 用户主动选择的位置，标记 source 防止下次启动被 GPS 覆盖
+			uni.setStorageSync('locationInfo', { name, lat, lng, source: 'user' });
 			uni.setStorageSync('lastLocation', { lat, lng, name });
 			
 			// 如果正在定位流程中，不立即刷新门店列表
@@ -648,6 +663,11 @@ const DEFAULT_LNG = 116.4074;
 						this.latitude = lat;
 						this.longitude = lng;
 						uni.setStorageSync('lastLocation', { lat, lng, name });
+					} else {
+						// 所选地址没有坐标：清掉旧坐标，否则门店距离仍按旧位置计算
+						this.latitude = null;
+						this.longitude = null;
+						this.backfillLocationCoords(loc);
 					}
 					if (name) this.currentLocation = name;
 					this.refreshStoreList();
@@ -674,6 +694,36 @@ const DEFAULT_LNG = 116.4074;
 				console.error('同步位置失败:', error);
 			}
 		},
+
+		/** 用户选中的地址没有坐标时，按地址文本自动补全坐标（成功后门店距离可正常计算） */
+		async backfillLocationCoords(loc) {
+			if (!loc || !loc.name) return;
+			if (this._backfilling) return;
+			this._backfilling = true;
+			try {
+				const res = await this.$request.post(this.$apis.common.searchAddress, {
+					keyword: loc.name
+				});
+				const resultObj = (res && res.success && res.result) || {};
+				for (const key in resultObj) {
+					if (!resultObj.hasOwnProperty(key)) continue;
+					const item = resultObj[key];
+					const lat = parseFloat(item.lat || item.latitude);
+					const lng = parseFloat(item.lng || item.longitude);
+					if (isNaN(lat) || isNaN(lng)) continue;
+					uni.setStorageSync('locationInfo', { ...loc, lat, lng });
+					uni.setStorageSync('lastLocation', { lat, lng, name: loc.name });
+					this.latitude = lat;
+					this.longitude = lng;
+					this.refreshStoreList();
+					return;
+				}
+			} catch (error) {
+				console.warn('地址坐标补全失败:', error);
+			} finally {
+				this._backfilling = false;
+			}
+		},
  		
  		downCallback() {
  			this.storeList = [];
@@ -681,10 +731,12 @@ const DEFAULT_LNG = 116.4074;
  		},
  		
  		upCallback(page) {
+			// locationInfo 是当前生效位置的唯一来源：有坐标用它，明确无坐标时不传坐标（后端返回未知距离），
+			// 不能回退到旧坐标或默认坐标，否则切换位置后距离不变
 			const cached = uni.getStorageSync('locationInfo');
 			let lat = this.latitude;
 			let lng = this.longitude;
-			if (cached && cached.lat != null && cached.lng != null) {
+			if (cached) {
 				const clat = parseFloat(cached.lat);
 				const clng = parseFloat(cached.lng);
 				if (!isNaN(clat) && !isNaN(clng)) {
@@ -692,11 +744,20 @@ const DEFAULT_LNG = 116.4074;
 					lng = clng;
 					this.latitude = clat;
 					this.longitude = clng;
+				} else {
+					lat = null;
+					lng = null;
 				}
 			}
-			lat = lat || DEFAULT_LAT;
-			lng = lng || DEFAULT_LNG;
-			const params = { page: page.num, size: page.size, lat, lng };
+			const params = { page: page.num, size: page.size };
+			if (lat != null && lng != null && !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lng))) {
+				params.lat = parseFloat(lat);
+				params.lng = parseFloat(lng);
+			} else if (!cached) {
+				// 首次进入且尚未定位：用默认坐标占位，定位完成后会重新刷新
+				params.lat = DEFAULT_LAT;
+				params.lng = DEFAULT_LNG;
+			}
 			
 			this.$request.post(this.$apis.index.storeList, params).then(res => {
 				const arr = res.result.content || [];
@@ -727,37 +788,39 @@ const DEFAULT_LNG = 116.4074;
  <style lang="scss" scoped>
  	.home-page {
  		min-height: 100vh;
- 		background: #f5f5f5;
+ 		background: $app-bg;
  	}
  	.search-bar-sticky {
  		position: sticky;
  		top: 0;
  		z-index: 999;
- 		padding: 15rpx 20rpx;
- 		background: #fff;
+ 		padding: 20rpx 24rpx 16rpx;
+ 		background: rgba(255, 255, 255, 0.96);
+ 		backdrop-filter: blur(12px);
  		.search-box {
  			display: flex;
  			align-items: center;
- 			height: 64rpx;
- 			padding: 0 24rpx;
- 			border-radius: 8rpx;
-			border: 1px solid #ff6000;;
+ 			height: 68rpx;
+ 			padding: 0 28rpx;
+ 			border-radius: 999rpx;
+ 			background: $app-bg;
+			border: 1rpx solid transparent;
  			.placeholder {
  				margin-left: 12rpx;
- 				font-size: 28rpx;
- 				color: #999;
+ 				font-size: 26rpx;
+ 				color: $app-text-tertiary;
  			}
  		}
  	}
  	.scroll-content {
- 		background: #f5f5f5;
+ 		background: $app-bg;
  	}
  	.location-bar {
  		display: flex;
  		align-items: center;
- 		padding: 20rpx;
+ 		padding: 8rpx 28rpx 20rpx;
  		background: #fff;
- 		border-bottom: 1rpx solid #f0f0f0;
+ 		border-bottom: none;
  		transition: opacity 0.3s;
  		
  		&.locating {
@@ -779,9 +842,9 @@ const DEFAULT_LNG = 116.4074;
  		}
  		.location-text {
  			min-width: 0;
- 			font-size: 28rpx;
- 			color: #000;
- 			font-weight: 500;
+ 			font-size: 30rpx;
+ 			color: $app-text;
+ 			font-weight: 600;
  			white-space: nowrap;
  			overflow: hidden;
  			text-overflow: ellipsis;
@@ -807,8 +870,8 @@ const DEFAULT_LNG = 116.4074;
  			.refresh-spinner {
  				width: 100%;
  				height: 100%;
- 				border: 3rpx solid #f0f0f0;
- 				border-top-color: #ff6000;
+ 				border: 3rpx solid $app-line;
+ 				border-top-color: $app-primary;
  				border-radius: 50%;
  				animation: spin 1s linear infinite;
  			}
@@ -818,61 +881,70 @@ const DEFAULT_LNG = 116.4074;
  		to { transform: rotate(360deg); }
  	}
  	.banner-swiper {
- 		width: 100%;
- 		height: 300rpx;
+ 		width: auto;
+ 		height: 296rpx;
+ 		margin: 12rpx 24rpx 0;
+ 		border-radius: $app-radius-lg;
+ 		overflow: hidden;
+ 		box-shadow: $app-shadow-card;
+ 		transform: translateZ(0);
  		.banner-img {
  			width: 100%;
  			height: 100%;
  		}
  	}
  	.category-scroll {
- 		background: #fff;
+ 		background: transparent;
  	}
  	.category-nav {
  		display: flex;
- 		padding: 30rpx 0;
+ 		padding: 28rpx 12rpx 4rpx;
  		.category-item {
  			flex-shrink: 0;
- 			width: 150rpx;
+ 			width: 148rpx;
  			text-align: center;
  			.category-icon {
- 				width: 80rpx;
- 				height: 80rpx;
+ 				width: 88rpx;
+ 				height: 88rpx;
  				border-radius: 50%;
+ 				border: 4rpx solid #fff;
+ 				background: #fff;
+ 				box-shadow: 0 6rpx 16rpx rgba(23, 24, 28, 0.06);
  			}
  			.category-name {
- 				margin-top: 10rpx;
+ 				margin-top: 12rpx;
  				font-size: 24rpx;
- 				color: #333;
+ 				color: $app-text-secondary;
+ 				font-weight: 500;
  			}
  		}
  	}
  	.store-section {
- 		margin-top: 20rpx;
+ 		margin-top: 12rpx;
  		.section-header {
 			display: flex;
 			align-items: center;
 			justify-content: flex-start;
-			padding: 32rpx 40rpx 24rpx;
+			padding: 28rpx 28rpx 20rpx;
 			.section-title-bar {
 				display: none;
 			}
 			.section-title {
-				font-size: 32rpx;
-				font-weight: bold;
-				color: #222;
+				font-size: 34rpx;
+				font-weight: 700;
+				color: $app-text;
 				position: relative;
-				padding-left: 16rpx;
+				padding-left: 20rpx;
 				&::before {
 					content: '';
 					position: absolute;
 					left: 0;
 					top: 50%;
 					transform: translateY(-50%);
-					width: 6rpx;
-					height: 28rpx;
-					background: #ff6600;
-					border-radius: 3rpx;
+					width: 8rpx;
+					height: 30rpx;
+					background: $app-gradient;
+					border-radius: 4rpx;
 				}
 			}
 		}
@@ -881,41 +953,51 @@ const DEFAULT_LNG = 116.4074;
 		padding: 0 24rpx 30rpx;
 		.store-card {
 			display: flex;
-			background: #fff;
-			border-radius: 16rpx;
-			padding: 20rpx;
+			background: $app-card;
+			border-radius: $app-radius-lg;
+			padding: 24rpx;
 			margin-bottom: 20rpx;
-			border: 1rpx solid #f0f0f0;
+			border: none;
+			box-shadow: $app-shadow-card;
+			transition: transform 0.15s ease;
+			&:active {
+				transform: scale(0.985);
+			}
 		}
 		.store-card:last-child {
 			margin-bottom: 0;
 		}
 		.store-card-image-wrap {
 			position: relative;
-			width: 180rpx;
-			height: 180rpx;
+			width: 184rpx;
+			height: 184rpx;
 			flex-shrink: 0;
+			border-radius: 20rpx;
+			overflow: hidden;
+			background: $app-bg;
 		}
  		.store-image {
-			width: 180rpx;
-			height: 180rpx;
-			border-radius: 12rpx;
+			width: 100%;
+			height: 100%;
+			border-radius: 20rpx;
 		}
 		.store-card-info {
 			flex: 1;
-			margin-left: 16rpx;
+			min-width: 0;
+			margin-left: 20rpx;
 			display: flex;
 			flex-direction: column;
 			justify-content: space-between;
+			padding: 4rpx 0;
 		}
 		// 第一行：商家名称 + 状态
 		.store-row-1 {
 			display: flex;
 			align-items: center;
 			.store-name {
-				font-size: 28rpx;
-				font-weight: bold;
-				color: #222;
+				font-size: 30rpx;
+				font-weight: 700;
+				color: $app-text;
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -923,24 +1005,21 @@ const DEFAULT_LNG = 116.4074;
 			}
 			.store-status {
 				font-size: 20rpx;
-				padding: 2rpx 10rpx;
-				border-radius: 4rpx;
-				margin-left: 8rpx;
+				padding: 4rpx 14rpx;
+				border-radius: 999rpx;
+				margin-left: 12rpx;
 				flex-shrink: 0;
 				&.status-open {
-					color: #ff6600;
-					background: #fff2e8;
-					border: 1rpx solid #ff6600;
+					color: $app-primary;
+					background: $app-primary-soft;
 				}
 				&.status-closed {
-					color: #999;
-					background: #f5f5f5;
-					border: 1rpx solid #ccc;
+					color: $app-text-tertiary;
+					background: $app-bg;
 				}
 				&.status-rest {
-					color: #666;
-					background: #f0f0f0;
-					border: 1rpx solid #ddd;
+					color: $app-text-secondary;
+					background: $app-bg;
 				}
 			}
 		}
@@ -948,40 +1027,40 @@ const DEFAULT_LNG = 116.4074;
 		.store-row-2 {
 			display: flex;
 			align-items: center;
-			margin-top: 4rpx;
+			margin-top: 6rpx;
 			.row-text {
 				font-size: 22rpx;
-				color: #999;
+				color: $app-text-tertiary;
 				margin-right: 12rpx;
 			}
 			.rating-star {
 				font-size: 20rpx;
-				color: #ffb800;
+				color: $app-accent;
 				margin-right: 2rpx;
 			}
 			.rating-num {
 				font-size: 22rpx;
-				color: #ff6600;
-				font-weight: bold;
+				color: $app-accent;
+				font-weight: 700;
 			}
 		}
 		// 第三行：左对齐 + 右对齐
 		.store-row-3 {
 			display: flex;
-			align-items: center;
+			align-items: flex-end;
 			justify-content: space-between;
-			margin-top: 4rpx;
+			margin-top: 8rpx;
 			.row-left {
 				display: flex;
 				align-items: center;
 				.price-item {
 					font-size: 22rpx;
-					color: #666;
+					color: $app-text-secondary;
 				}
 				.price-divider {
 					font-size: 22rpx;
-					color: #ccc;
-					margin: 0 4rpx;
+					color: $app-line;
+					margin: 0 6rpx;
 				}
 			}
 			.row-right {
@@ -989,18 +1068,19 @@ const DEFAULT_LNG = 116.4074;
 				align-items: center;
 				.meta-item {
 					font-size: 22rpx;
-					color: #999;
+					color: $app-text-tertiary;
 					&.highlight {
-						color: #ff6600;
+						color: $app-primary;
+						font-weight: 600;
 					}
 					&.closed {
-						color: #ff4d4f;
+						color: $app-danger;
 					}
 				}
 				.meta-divider {
 					font-size: 22rpx;
-					color: #ccc;
-					margin: 0 4rpx;
+					color: $app-line;
+					margin: 0 6rpx;
 				}
 			}
 		}

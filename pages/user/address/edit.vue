@@ -85,6 +85,7 @@
         <text class="form-label">默认地址</text>
         <switch 
           :checked="form.isDefault" 
+          color="#ff5d3a"
           @change="toggleDefault"
         />
       </view>
@@ -428,7 +429,7 @@ export default {
 
 <style scoped>
 .address-edit-container {
-  background-color: #fff;
+  background-color: #f6f7f9;
   min-height: 100vh;
 }
 
@@ -439,20 +440,22 @@ export default {
   justify-content: space-between;
   height: 88rpx;
   padding: 0 30rpx;
-  border-bottom: 2rpx solid #eee;
+  background: #fff;
+  border-bottom: 2rpx solid #f0f1f4;
 }
 .nav-back {
   font-size: 36rpx;
-  color: #333;
+  color: #17181c;
 }
 .nav-title {
   font-size: 32rpx;
-  font-weight: 500;
-  color: #333;
+  font-weight: 700;
+  color: #17181c;
 }
 .nav-save {
   font-size: 30rpx;
-  color: #ff4400;
+  color: #ff5d3a;
+  font-weight: 600;
 }
 
 /* 表单滚动区 */
@@ -463,24 +466,31 @@ export default {
 /* 表单项 */
 .form-item {
   padding: 30rpx;
-  border-bottom: 2rpx solid #f5f5f5;
+  background: #fff;
+  margin: 20rpx 24rpx;
+  border-radius: 24rpx;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
+}
+.form-item:first-child {
+  margin-top: 24rpx;
 }
 .form-label {
   font-size: 28rpx;
-  color: #333;
+  font-weight: 600;
+  color: #17181c;
   margin-bottom: 16rpx;
 }
 .form-input {
   font-size: 30rpx;
-  color: #666;
+  color: #17181c;
   height: 40rpx;
   line-height: 40rpx;
 }
 .form-textarea {
   font-size: 30rpx;
-  color: #666;
+  color: #17181c;
   min-height: 160rpx;
   line-height: 1.4;
 }
@@ -492,28 +502,30 @@ export default {
 }
 .picker-text {
   font-size: 30rpx;
-  color: #666;
+  color: #6e7480;
 }
  /* 省市区选择弹窗 */
  .picker-popup {
    width: 100%;
    background-color: #fff;
-   border-radius: 20rpx 20rpx 0 0;
+   border-radius: 32rpx 32rpx 0 0;
+   overflow: hidden;
  }
  .popup-header {
    display: flex;
    justify-content: space-between;
    align-items: center;
-   padding: 20rpx 30rpx;
-   border-bottom: 2rpx solid #eee;
+   padding: 30rpx;
+   border-bottom: 2rpx solid #f0f1f4;
  }
  .popup-cancel {
    font-size: 28rpx;
-   color: #999;
+   color: #a6abb5;
  }
  .popup-confirm {
    font-size: 28rpx;
-   color: #ff4400;
+   color: #ff5d3a;
+   font-weight: 600;
  }
  .picker-view {
    width: 100%;
@@ -524,7 +536,7 @@ export default {
    padding: 4rpx 0;
    text-align: center;
    font-size: 30rpx;
-   color: #333;
+   color: #17181c;
  }
 
 /* 默认地址项 */
@@ -532,5 +544,8 @@ export default {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+}
+.default-item .form-label {
+  margin-bottom: 0;
 }
 </style>

@@ -157,7 +157,7 @@ export default {
 <style lang="scss" scoped>
 .address-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: $app-bg;
   padding-top: calc(var(--status-bar-height) + 88rpx);
 }
 
@@ -174,6 +174,7 @@ export default {
   justify-content: space-between;
   padding: var(--status-bar-height) 30rpx 0;
   z-index: 999;
+  border-bottom: 1rpx solid $app-line;
 
   .nav-back {
     width: 60rpx;
@@ -184,7 +185,7 @@ export default {
     
     .back-arrow {
       font-size: 48rpx;
-      color: #000;
+      color: $app-text;
       font-weight: 500;
       line-height: 1;
       margin-left: -8rpx;
@@ -197,8 +198,8 @@ export default {
 
   .nav-title {
     font-size: 34rpx;
-    font-weight: 500;
-    color: #333;
+    font-weight: 700;
+    color: $app-text;
   }
 
   .nav-right {
@@ -210,12 +211,12 @@ export default {
       font-size: 28rpx;
       
       &.manage {
-        color: #666;
+        color: $app-text-secondary;
       }
       
       &.add {
-        color: #ff6000;
-        font-weight: 500;
+        color: $app-primary;
+        font-weight: 600;
       }
     }
   }
@@ -223,14 +224,15 @@ export default {
 
 // 地址列表
 .address-list {
-  padding: 20rpx;
+  padding: 24rpx;
 }
 
 .address-item {
   background: #fff;
-  border-radius: 8rpx;
-  padding: 24rpx;
-  margin-bottom: 16rpx;
+  border-radius: $app-radius-lg;
+  padding: 30rpx;
+  margin-bottom: 20rpx;
+  box-shadow: $app-shadow-card;
 
   .address-main {
     display: flex;
@@ -241,17 +243,17 @@ export default {
     .address-text {
       flex: 1;
       font-size: 32rpx;
-      color: #333;
+      color: $app-text;
       line-height: 1.5;
-      font-weight: 500;
+      font-weight: 600;
     }
 
     .default-tag {
-      background: #fff0e8;
-      color: #ff6000;
+      background: $app-primary-soft;
+      color: $app-primary;
       font-size: 22rpx;
-      padding: 4rpx 12rpx;
-      border-radius: 4rpx;
+      padding: 4rpx 14rpx;
+      border-radius: 999rpx;
       margin-left: 16rpx;
       flex-shrink: 0;
     }
@@ -269,12 +271,12 @@ export default {
 
       .user-name {
         font-size: 26rpx;
-        color: #666;
+        color: $app-text-secondary;
       }
 
       .user-phone {
         font-size: 26rpx;
-        color: #666;
+        color: $app-text-secondary;
       }
     }
 
@@ -284,12 +286,12 @@ export default {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #f8f8f8;
+      background: $app-bg;
       border-radius: 50%;
 
       .edit-text {
         font-size: 24rpx;
-        color: #999;
+        color: $app-text-tertiary;
       }
     }
   }
@@ -308,18 +310,20 @@ export default {
 
   .empty-text {
     font-size: 28rpx;
-    color: #999;
+    color: $app-text-tertiary;
     margin-bottom: 40rpx;
   }
 
   .add-btn {
     width: 280rpx;
     height: 80rpx;
-    background: #ff6000;
+    background: $app-gradient-btn;
     color: #fff;
     font-size: 28rpx;
-    border-radius: 40rpx;
+    font-weight: 600;
+    border-radius: 999rpx;
     border: none;
+    box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
   }
 }
 

@@ -117,7 +117,7 @@
             <text class="cart-total">共{{ cartCount }}件</text>
           </view>
           <view class="clear-btn" @click="clearCart">
-            <uni-icons type="trash" size="14" color="#999"></uni-icons>
+            <uni-icons type="trash" size="14" color="#a6abb5"></uni-icons>
             <text>清空</text>
           </view>
         </view>
@@ -271,20 +271,65 @@ export default {
    },
    
   onShow() {
-    // 同步购物车数据（从本地存储获取最新数据）
-    this.cartList = uni.getStorageSync('cartList') || []
-    
-    // 获取门店信息（从本地存储获取）
-    const storeInfo = uni.getStorageSync('storeInfo')
-    if (storeInfo) {
-      this.storeInfo = storeInfo
-    }
-    
+    // 商品归属门店确定后，同步该店的购物车与门店信息
+    this.syncStoreAndCart()
     if (this.goodsId) {
       this.checkCartStatus()
     }
   },
    methods: {
+     // 购物车按门店隔离
+     cartKey() {
+       const storeId = this.goods.storeId
+       return storeId ? `cartList_${storeId}` : ''
+     },
+     getCart() {
+       const key = this.cartKey()
+       return key ? uni.getStorageSync(key) || [] : []
+     },
+     saveCart(list) {
+       const key = this.cartKey()
+       if (key) uni.setStorageSync(key, list)
+     },
+     saveStoreInfo() {
+       const storeId = this.goods.storeId
+       if (storeId) uni.setStorageSync(`storeInfo_${storeId}`, this.storeInfo)
+     },
+     syncStoreAndCart() {
+       const storeId = this.goods.storeId
+       if (!storeId) return
+       const cached = uni.getStorageSync(`storeInfo_${storeId}`)
+       if (cached && Number(cached.id) === Number(storeId)) {
+         this.storeInfo = cached
+       }
+       this.cartList = uni.getStorageSync(`cartList_${storeId}`) || []
+     },
+     async loadStoreInfo() {
+       const storeId = this.goods.storeId
+       if (!storeId) return
+       try {
+         const { result } = await this.$request.post(this.$apis.index.storeDetail, { storeId })
+         if (result && result.storeInfo) {
+           this.storeInfo = result.storeInfo
+           uni.setStorageSync(`storeInfo_${storeId}`, this.storeInfo)
+         }
+       } catch (e) {}
+     },
+     // 门店是否可下单（以后端 is_open / status 为准）
+     isStoreOpen() {
+       const info = this.storeInfo || {}
+       if (typeof info.is_open === 'boolean') return info.is_open
+       const status = Number(info.status)
+       return isNaN(status) ? true : status === 3
+     },
+     ensureStoreOpen() {
+       if (this.isStoreOpen()) return true
+       uni.showToast({
+         title: Number(this.storeInfo.status) === 4 ? '门店休息中，暂不接单' : '门店已打烊，暂不接单',
+         icon: 'none'
+       })
+       return false
+     },
      async getGoodsDetail() {
        if (this.loading) return
        this.loading = true
@@ -350,6 +395,10 @@ export default {
            console.log('辅料属性:', JSON.stringify(subAttr, null, 2))
          }
          this.processDynamicAttributes(dynamicAttributes)
+
+         // 商品归属门店已确定，同步该门店的购物车缓存并拉取门店实时状态
+         this.syncStoreAndCart()
+         this.loadStoreInfo()
        } catch (error) {
          uni.showToast({
            title: '获取商品详情失败',
@@ -367,7 +416,7 @@ export default {
       if (!this.goodsId) return
       
       // 获取本地购物车数据并更新到data中
-      this.cartList = uni.getStorageSync('cartList') || []
+      this.cartList = this.getCart()
       
       // 检查是否有当前商品的购物车记录
       const cartItem = this.cartList.find(item => item.productId === this.goodsId)
@@ -690,6 +739,7 @@ export default {
      },
      
     handleSpecConfirm(data) {
+      if (!this.ensureStoreOpen()) return
       try {
         const { selected, specText, buyNum, currentPrice } = data
 
@@ -709,7 +759,7 @@ export default {
         }
 
         // 获取本地购物车数据
-        let cartList = uni.getStorageSync('cartList') || []
+        let cartList = this.getCart()
 
         // 检查是否已存在相同商品和规格（与门店页保持一致的判断逻辑）
         const existingIndex = cartList.findIndex(item =>
@@ -727,10 +777,10 @@ export default {
         }
 
         // 保存到本地存储
-        uni.setStorageSync('cartList', cartList)
+        this.saveCart(cartList)
         
         // 保存门店信息到本地存储（用于起送金额计算）
-        uni.setStorageSync('storeInfo', this.storeInfo)
+        this.saveStoreInfo()
 
         // 更新data中的cartList
         this.cartList = cartList
@@ -754,13 +804,14 @@ export default {
      
     // 更新购物车中的商品数量
     updateCartItem() {
+      if (!this.ensureStoreOpen()) return
       try {
         const specText = this.selectedSpecText
         const currentPrice = this.currentPrice || this.goods.price || 0
         const specId = this.goods.defaultSpec ? this.goods.defaultSpec.specId : null
         
         // 获取本地购物车数据
-        let cartList = uni.getStorageSync('cartList') || []
+        let cartList = this.getCart()
         
         // 找到当前商品的购物车记录（与门店页保持一致的判断逻辑）
         const existingIndex = cartList.findIndex(item => 
@@ -788,10 +839,10 @@ export default {
         }
         
         // 保存到本地存储
-        uni.setStorageSync('cartList', cartList)
+        this.saveCart(cartList)
         
         // 保存门店信息到本地存储（用于起送金额计算）
-        uni.setStorageSync('storeInfo', this.storeInfo)
+        this.saveStoreInfo()
         
         // 更新data中的cartList
         this.cartList = cartList
@@ -886,7 +937,7 @@ export default {
      removeFromCart() {
        try {
          // 获取本地购物车数据
-         let cartList = uni.getStorageSync('cartList') || []
+         let cartList = this.getCart()
          
          // 找到当前商品的购物车记录
          const specText = this.selectedSpecText
@@ -898,7 +949,7 @@ export default {
            // 从购物车中移除
            cartList.splice(existingIndex, 1)
            // 保存到本地存储
-           uni.setStorageSync('cartList', cartList)
+           this.saveCart(cartList)
            
            // 更新data中的cartList
            this.cartList = cartList
@@ -927,6 +978,7 @@ export default {
      },
      
      toSettle() {
+       if (!this.ensureStoreOpen()) return
        const params = {
          goodsId: this.goodsId,
          specId: this.hasSpec ? Object.values(this.selected).join(',') : null,
@@ -967,7 +1019,7 @@ export default {
       
       try {
         // 获取本地购物车数据
-        let cartList = uni.getStorageSync('cartList') || []
+        let cartList = this.getCart()
         
         // 找到对应商品（使用 productId 和 specText 匹配，与门店页保持一致）
         const index = cartList.findIndex(cartItem => 
@@ -978,7 +1030,7 @@ export default {
           // 更新数量
           cartList[index].count = quantity
           // 保存到本地存储
-          uni.setStorageSync('cartList', cartList)
+          this.saveCart(cartList)
           // 更新data中的cartList
           this.cartList = cartList
         }
@@ -991,7 +1043,7 @@ export default {
     removeCartItem(item) {
       try {
         // 获取本地购物车数据
-        let cartList = uni.getStorageSync('cartList') || []
+        let cartList = this.getCart()
 
         // 找到对应商品并移除（使用 productId 和 specText 匹配，与门店页保持一致）
         cartList = cartList.filter(cartItem => 
@@ -999,7 +1051,7 @@ export default {
         )
 
         // 保存到本地存储
-        uni.setStorageSync('cartList', cartList)
+        this.saveCart(cartList)
 
         // 更新data中的cartList
         this.cartList = cartList
@@ -1024,7 +1076,7 @@ export default {
          success: (res) => {
            if (res.confirm) {
              // 清空本地购物车数据
-             uni.setStorageSync('cartList', [])
+             this.saveCart([])
              // 更新data中的cartList
              this.cartList = []
              // 重置购买数量
@@ -1052,7 +1104,7 @@ export default {
          this.cartList.splice(index, 1)
        }
        // 保存到本地存储
-       uni.setStorageSync('cartList', this.cartList)
+       this.saveCart(this.cartList)
      },
      
      // 增加购物车中商品的数量
@@ -1060,213 +1112,218 @@ export default {
        // 增加数量
        this.cartList[index].quantity++
        // 保存到本地存储
-       uni.setStorageSync('cartList', this.cartList)
+       this.saveCart(this.cartList)
      }
    }
  }
  </script>
 
  <style lang="scss" scoped>
- /* 淘宝闪购 1:1 */
- .flash-goods-page {
-   background: #f5f5f5;
-   padding-bottom: 120rpx;
- }
+/* 淘宝闪购 1:1 */
+.flash-goods-page {
+  background: $app-bg;
+  padding-bottom: 120rpx;
+}
 
- .loading-container {
-   display: flex;
-   flex-direction: column;
-   justify-content: center;
-   align-items: center;
-   min-height: 100vh;
-   background: #f5f5f5;
- }
- 
- .loading-spinner {
-   width: 60rpx;
-   height: 60rpx;
-   border: 8rpx solid #f3f3f3;
-   border-top: 8rpx solid #ff6b35;
-   border-radius: 50%;
-   animation: spin 1s linear infinite;
-   margin-bottom: 20rpx;
- }
- 
- .loading-text {
-   font-size: 28rpx;
-   color: #666;
- }
- 
- @keyframes spin {
-   0% { transform: rotate(0deg); }
-   100% { transform: rotate(360deg); }
- }
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: $app-bg;
+}
 
- /* 轮播 */
- .swiper-wrap {
-   width: 100%;
-   height: 700rpx;
-   background: #fff;
- }
- .swiper {
-   width: 100%;
-   height: 100%;
- }
- .swiper-img {
-   width: 100%;
-   height: 100%;
-   display: block;
- }
+.loading-spinner {
+  width: 60rpx;
+  height: 60rpx;
+  border: 8rpx solid $app-line;
+  border-top: 8rpx solid $app-primary;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 20rpx;
+}
 
- /* 商品信息 */
- .goods-info {
-   background: #fff;
-   padding: 30rpx;
-   margin-top: 10rpx;
- }
- .price-box {
-   display: flex;
-   align-items: baseline;
-   margin-bottom: 20rpx;
- }
- .price {
-   font-size: 48rpx;
-   color: #ff6b35;
-   font-weight: bold;
- }
- .old-price {
-   font-size: 26rpx;
-   color: #999;
-   text-decoration: line-through;
-   margin-left: 16rpx;
- }
+.loading-text {
+  font-size: 28rpx;
+  color: $app-text-secondary;
+}
 
- /* 名称 + 购物车/加减 对齐 */
- .name-cart-row {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   margin-bottom: 16rpx;
- }
- .goods-name {
-   font-size: 34rpx;
-   color: #333;
-   line-height: 1.4;
-   flex: 1;
-   margin-right: 20rpx;
- }
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
 
- .sales {
-   font-size: 24rpx;
-   color: #999;
- }
+/* 轮播 */
+.swiper-wrap {
+  width: 100%;
+  height: 700rpx;
+  background: #fff;
+}
+.swiper {
+  width: 100%;
+  height: 100%;
+}
+.swiper-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 
- /* 加入购物车按钮 */
- .add-cart-btn {
-   padding: 12rpx 24rpx;
-   background: #fff0f2;
-   color: #ff6b35;
-   border-radius: 6rpx;
-   font-size: 24rpx;
-   white-space: nowrap;
-   transition: all 0.3s;
- }
+/* 商品信息 */
+.goods-info {
+  background: #fff;
+  padding: 30rpx;
+  margin-top: 10rpx;
+}
+.price-box {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 20rpx;
+}
+.price {
+  font-size: 48rpx;
+  color: $app-primary;
+  font-weight: 700;
+}
+.old-price {
+  font-size: 26rpx;
+  color: $app-text-tertiary;
+  text-decoration: line-through;
+  margin-left: 16rpx;
+}
 
- .add-cart-btn:active {
-   background: #ffe0e4;
- }
-
- /* 数量加减 */
- .num-box {
-   display: flex;
-   align-items: center;
-   border: 1rpx solid #e8e8e8;
-   border-radius: 4rpx;
- }
- .num-btn {
-   width: 50rpx;
-   height: 50rpx;
-   background: #f5f5f5;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   font-size: 28rpx;
-   color: #666;
-   transition: all 0.3s;
- }
-
- .num-btn.disabled {
-   color: #d9d9d9;
-   background: #f5f5f5;
- }
-
- .num-text {
-   width: 60rpx;
-   text-align: center;
-   font-size: 28rpx;
-   border-left: 1rpx solid #e8e8e8;
-   border-right: 1rpx solid #e8e8e8;
- }
-
- /* 按钮样式 */
- .buy-now-btn {
-   height: 88rpx;
-   border-radius: 44rpx;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   font-size: 32rpx;
-   font-weight: 500;
-   margin-bottom: 16rpx;
-   transition: all 0.3s;
-   background: #ff6b35;
-   color: #fff;
- }
-
- .buy-now-btn:active {
-   background: #ff5a3d;
- }
-
- /* 商品详情 */
- .detail-section {
-   background: #fff;
-   margin-top: 10rpx;
-   padding: 30rpx;
- }
- .title {
-   font-size: 30rpx;
-   font-weight: bold;
-   color: #333;
-   margin-bottom: 20rpx;
- }
- .param-item {
-   display: flex;
-   padding: 16rpx 0;
-   border-bottom: 1rpx solid #f5f5f5;
-   font-size: 26rpx;
- }
- .label {
-   width: 140rpx;
-   color: #999;
- }
- .value {
+/* 名称 + 购物车/加减 对齐 */
+.name-cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.goods-name {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: $app-text;
+  line-height: 1.4;
   flex: 1;
-  color: #333;
+  margin-right: 20rpx;
+}
+
+.sales {
+  font-size: 24rpx;
+  color: $app-text-tertiary;
+}
+
+/* 加入购物车按钮 */
+.add-cart-btn {
+  padding: 12rpx 24rpx;
+  background: $app-primary-soft;
+  color: $app-primary;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.3s;
+}
+
+.add-cart-btn:active {
+  background: #ffe4d9;
+}
+
+/* 数量加减 */
+.num-box {
+  display: flex;
+  align-items: center;
+  border: 1rpx solid $app-line;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+.num-btn {
+  width: 50rpx;
+  height: 50rpx;
+  background: $app-bg;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  color: $app-text-secondary;
+  transition: all 0.3s;
+}
+
+.num-btn.disabled {
+  color: $app-text-tertiary;
+  background: $app-bg;
+}
+
+.num-text {
+  width: 60rpx;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 700;
+  border-left: 1rpx solid $app-line;
+  border-right: 1rpx solid $app-line;
+}
+
+/* 按钮样式 */
+.buy-now-btn {
+  height: 88rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+  transition: all 0.3s;
+  background: $app-gradient-btn;
+  color: #fff;
+  box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
+}
+
+.buy-now-btn:active {
+  opacity: 0.9;
+}
+
+/* 商品详情 */
+.detail-section {
+  background: #fff;
+  margin-top: 10rpx;
+  padding: 30rpx;
+}
+.title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: $app-text;
+  margin-bottom: 20rpx;
+}
+.param-item {
+  display: flex;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid $app-line;
+  font-size: 26rpx;
+}
+.label {
+  width: 140rpx;
+  color: $app-text-tertiary;
+}
+.value {
+  flex: 1;
+  color: $app-text;
 }
 
 /* 查看全部按钮 */
 .toggle-btn {
   text-align: center;
-  color: #999;
+  color: $app-text-tertiary;
   font-size: 28rpx;
   padding: 20rpx 0;
   margin-top: 10rpx;
-  border-top: 1rpx solid #f5f5f5;
+  border-top: 1rpx solid $app-line;
   cursor: pointer;
 }
 
 .toggle-btn:active {
-  background-color: #f5f5f5;
+  background-color: $app-bg;
 }
 
 .price-icon {
@@ -1276,381 +1333,388 @@ export default {
 }
 
 /* 底部 */
- .bottom-space {
-   height: 120rpx;
- }
- 
- /* 底部结算栏 */
- .submit-bar {
-   position: fixed;
-   left: 0;
-   right: 0;
-   bottom: 0;
-   height: 100rpx;
-   background: #fff;
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   padding: 0 30rpx;
-   box-shadow: 0 -2rpx 10rpx rgba(0,0,0,0.05);
-   z-index: 999;
- }
- 
- .submit-content {
-   flex: 1;
-   display: flex;
-   align-items: center;
- }
- 
- .cart-icon {
-   position: relative;
-   width: 80rpx;
-   height: 80rpx;
-   margin-right: 20rpx;
-   display: flex;
-   align-items: center;
-   justify-content: center;
- }
- 
- .cart-img {
-   width: 100%;
-   height: 100%;
-   opacity: 0.4;
- }
- 
- .cart-icon.active .cart-img {
-   opacity: 1;
-   animation: pulse 0.5s ease-in-out;
- }
- 
- @keyframes pulse {
-   0% {
-     transform: scale(1);
-   }
-   50% {
-     transform: scale(1.1);
-   }
-   100% {
-     transform: scale(1);
-   }
- }
- 
- .cart-badge {
-   position: absolute;
-   top: -8rpx;
-   right: -8rpx;
-   min-width: 36rpx;
-   height: 36rpx;
-   background: #ff4d4f;
-   color: #fff;
-   font-size: 22rpx;
-   border-radius: 18rpx;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   padding: 0 10rpx;
- }
- 
- .price-info {
-   flex: 1;
- }
- 
- .price-row {
-   display: flex;
-   align-items: baseline;
-   gap: 16rpx;
- }
- 
- .total {
-   font-size: 40rpx;
-   font-weight: bold;
-   color: #333;
- }
- 
- .delivery-fee {
-   font-size: 24rpx;
-   color: #999;
- }
- 
- .empty-tip {
-   font-size: 28rpx;
-   color: #999;
- }
- 
- .btn-settle {
-   min-width: 180rpx;
-   height: 72rpx;
-   background: #ff6b35;
-   color: #fff;
-   font-size: 28rpx;
-   font-weight: bold;
-   border-radius: 8rpx;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   transition: all 0.3s;
- }
- 
- .btn-settle:active {
-   transform: scale(0.95);
- }
- 
- .btn-settle.disabled {
-   background: #ccc;
-   cursor: not-allowed;
- }
+.bottom-space {
+  height: 120rpx;
+}
 
- /* 加入购物车动画 */
- .add-cart-animation {
-   pointer-events: none;
- }
+/* 底部结算栏 */
+.submit-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100rpx;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30rpx;
+  box-shadow: $app-shadow-float;
+  z-index: 999;
+}
 
- /* 购物车弹窗 */
- .cart-overlay {
-   position: fixed;
-   top: 0;
-   left: 0;
-   right: 0;
-   bottom: 0;
-   background: rgba(0, 0, 0, 0.5);
-   z-index: 998;
- }
+.submit-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
 
- .cart-popup-taobao {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 100rpx;
-    background: #fff;
-    border-radius: 20rpx 20rpx 0 0;
-    max-height: 60vh;
-    box-shadow: 0 -4rpx 20rpx rgba(0,0,0,0.1);
-    animation: slideUpCart 0.3s ease-out;
-    z-index: 998;
-    overflow: hidden;
+.cart-icon {
+  position: relative;
+  width: 80rpx;
+  height: 80rpx;
+  margin-right: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cart-img {
+  width: 100%;
+  height: 100%;
+  opacity: 0.4;
+}
+
+.cart-icon.active .cart-img {
+  opacity: 1;
+  animation: pulse 0.5s ease-in-out;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
   }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 
- .cart-header {
-   display: flex;
-   justify-content: space-between;
-   align-items: center;
-   padding: 30rpx;
-   border-bottom: 1rpx solid #eee;
- }
+.cart-badge {
+  position: absolute;
+  top: -8rpx;
+  right: -8rpx;
+  min-width: 36rpx;
+  height: 36rpx;
+  background: $app-danger;
+  color: #fff;
+  font-size: 22rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10rpx;
+}
 
- .cart-header-left {
-   display: flex;
-   align-items: center;
-   gap: 16rpx;
- }
+.price-info {
+  flex: 1;
+}
 
- .header-title {
-   font-size: 30rpx;
-   font-weight: bold;
-   color: #333;
- }
+.price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+}
 
- .cart-total {
-   font-size: 24rpx;
-   color: #999;
- }
+.total {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: $app-text;
+}
 
- .clear-btn {
-   display: flex;
-   align-items: center;
-   gap: 8rpx;
-   font-size: 24rpx;
-   color: #999;
- }
+.delivery-fee {
+  font-size: 24rpx;
+  color: $app-text-tertiary;
+}
 
- .cart-list {
-   padding: 0 30rpx;
-   max-height: 50vh;
-   overflow-y: auto;
- }
+.empty-tip {
+  font-size: 28rpx;
+  color: $app-text-tertiary;
+}
 
- .cart-item {
-   display: flex;
-   align-items: center;
-   padding: 24rpx 0;
-   border-bottom: 1rpx solid #f5f5f5;
- }
+.btn-settle {
+  min-width: 180rpx;
+  height: 76rpx;
+  background: $app-gradient-btn;
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 700;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s;
+  box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
+}
 
- .item-img {
-   width: 100rpx;
-   height: 100rpx;
-   border-radius: 8rpx;
-   margin-right: 20rpx;
- }
+.btn-settle:active {
+  transform: scale(0.95);
+}
 
- .item-info {
-   flex: 1;
-   display: flex;
-   flex-direction: column;
-   gap: 8rpx;
- }
+.btn-settle.disabled {
+  background: #d9dce1;
+  box-shadow: none;
+  cursor: not-allowed;
+}
 
- .item-name {
-   font-size: 28rpx;
-   color: #333;
-   font-weight: bold;
- }
+/* 加入购物车动画 */
+.add-cart-animation {
+  pointer-events: none;
+}
 
- .item-spec {
-   font-size: 24rpx;
-   color: #999;
- }
+/* 购物车弹窗 */
+.cart-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 998;
+}
 
- .item-price {
-   font-size: 28rpx;
-   color: #ff6b35;
-   font-weight: bold;
- }
-
- .item-stepper {
-   display: flex;
-   align-items: center;
-   gap: 16rpx;
- }
-
- .btn-minus, .btn-plus {
-   width: 48rpx;
-   height: 48rpx;
-   border-radius: 50%;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   font-size: 32rpx;
- }
-
- .btn-minus {
-   border: 2rpx solid #e0e0e0;
-   color: #666;
- }
-
- .btn-plus {
-   background: #ff6b35;
-   color: #fff;
- }
-
- .stepper-num {
-   min-width: 40rpx;
-   text-align: center;
-   font-size: 28rpx;
-   font-weight: bold;
- }
-
- /* 购物车打开时的样式 */
- .submit-bar.cart-open {
-   transform: translateY(0);
- }
-
- .submit-bar.cart-open .submit-content {
-   z-index: 1000;
- }
-
- /* 规格弹窗 */
- .spec-popup {
+.cart-popup-taobao {
    position: fixed;
    left: 0;
-   top: 0;
    right: 0;
-   bottom: 0;
-   z-index: 999;
-   display: flex;
-   align-items: flex-end;
- }
- .mask {
-   position: absolute;
-   left: 0;
-   top: 0;
-   right: 0;
-   bottom: 0;
-   background: rgba(0,0,0,0.6);
- }
- .popup {
+   bottom: 100rpx;
    background: #fff;
-   border-radius: 24rpx 24rpx 0 0;
-   width: 100%;
-   max-height: 70vh;
-   position: relative;
-   animation: up 0.3s ease;
+   border-radius: 28rpx 28rpx 0 0;
+   max-height: 60vh;
+   box-shadow: 0 -8rpx 30rpx rgba(23, 24, 28, 0.1);
+   animation: slideUpCart 0.3s ease-out;
+   z-index: 998;
+   overflow: hidden;
  }
- @keyframes up {
-   from {transform: translateY(100%);}
-   to {transform: translateY(0);}
- }
- .popup-header {
-   display: flex;
-   padding: 30rpx;
-   position: relative;
- }
- .pop-img {
-   width: 160rpx;
-   height: 160rpx;
-   border-radius: 12rpx;
-   margin-right: 20rpx;
- }
- .pop-info {
-   flex: 1;
-   display: flex;
-   flex-direction: column;
-   justify-content: center;
- }
- .pop-price {
-   font-size: 40rpx;
-   color: #ff6b35;
-   font-weight: bold;
-   margin-bottom: 10rpx;
- }
- .close {
-   position: absolute;
-   right: 30rpx;
-   top: 30rpx;
-   font-size: 40rpx;
-   color: #999;
- }
- .popup-body {
-   padding: 0 30rpx;
-   max-height: 40vh;
- }
- .attr-group {
-   margin-bottom: 30rpx;
- }
- .attr-title {
-   font-size: 28rpx;
-   font-weight: bold;
-   margin-bottom: 20rpx;
- }
- .options {
-   display: flex;
-   flex-wrap: wrap;
-   gap: 16rpx;
- }
- .option {
-   padding: 14rpx 28rpx;
-   background: #f5f5f5;
-   border-radius: 8rpx;
-   font-size: 26rpx;
-   border: 2rpx solid transparent;
- }
- .option.active {
-   background: #fff0f2;
-   color: #ff6b35;
-   border-color: #ff6b35;
- }
- .popup-footer {
-   padding: 20rpx 30rpx;
- }
- .btn-confirm {
-   width: 100%;
-   height: 80rpx;
-   background: #ff6b35;
-   color: #fff;
-   border-radius: 40rpx;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   font-size: 30rpx;
- }
+
+.cart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 30rpx;
+  border-bottom: 1rpx solid $app-line;
+}
+
+.cart-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.header-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: $app-text;
+}
+
+.cart-total {
+  font-size: 24rpx;
+  color: $app-text-tertiary;
+}
+
+.clear-btn {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 24rpx;
+  color: $app-text-tertiary;
+}
+
+.cart-list {
+  padding: 0 30rpx;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.cart-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid $app-line;
+}
+
+.item-img {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: $app-radius-sm;
+  margin-right: 20rpx;
+}
+
+.item-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.item-name {
+  font-size: 28rpx;
+  color: $app-text;
+  font-weight: 700;
+}
+
+.item-spec {
+  font-size: 24rpx;
+  color: $app-text-tertiary;
+}
+
+.item-price {
+  font-size: 28rpx;
+  color: $app-primary;
+  font-weight: 700;
+}
+
+.item-stepper {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.btn-minus, .btn-plus {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+}
+
+.btn-minus {
+  border: 2rpx solid $app-line;
+  color: $app-text-secondary;
+}
+
+.btn-plus {
+  background: $app-gradient;
+  color: #fff;
+  box-shadow: 0 6rpx 14rpx rgba(255, 93, 58, 0.24);
+}
+
+.stepper-num {
+  min-width: 40rpx;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+/* 购物车打开时的样式 */
+.submit-bar.cart-open {
+  transform: translateY(0);
+}
+
+.submit-bar.cart-open .submit-content {
+  z-index: 1000;
+}
+
+/* 规格弹窗 */
+.spec-popup {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  display: flex;
+  align-items: flex-end;
+}
+.mask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.6);
+}
+.popup {
+  background: #fff;
+  border-radius: 32rpx 32rpx 0 0;
+  width: 100%;
+  max-height: 70vh;
+  position: relative;
+  animation: up 0.3s ease;
+}
+@keyframes up {
+  from {transform: translateY(100%);}
+  to {transform: translateY(0);}
+}
+.popup-header {
+  display: flex;
+  padding: 30rpx;
+  position: relative;
+}
+.pop-img {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: $app-radius-md;
+  margin-right: 20rpx;
+}
+.pop-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.pop-price {
+  font-size: 40rpx;
+  color: $app-primary;
+  font-weight: 700;
+  margin-bottom: 10rpx;
+}
+.close {
+  position: absolute;
+  right: 30rpx;
+  top: 30rpx;
+  font-size: 40rpx;
+  color: $app-text-tertiary;
+}
+.popup-body {
+  padding: 0 30rpx;
+  max-height: 40vh;
+}
+.attr-group {
+  margin-bottom: 30rpx;
+}
+.attr-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  margin-bottom: 20rpx;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.option {
+  padding: 14rpx 28rpx;
+  background: $app-bg;
+  border-radius: $app-radius-sm;
+  font-size: 26rpx;
+  color: $app-text-secondary;
+  border: 2rpx solid transparent;
+}
+.option.active {
+  background: $app-primary-soft;
+  color: $app-primary;
+  border-color: $app-primary;
+  font-weight: 600;
+}
+.popup-footer {
+  padding: 20rpx 30rpx;
+}
+.btn-confirm {
+  width: 100%;
+  height: 88rpx;
+  background: $app-gradient-btn;
+  color: #fff;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
+}
  </style>

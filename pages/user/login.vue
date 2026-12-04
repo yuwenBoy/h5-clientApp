@@ -9,7 +9,7 @@
     
     <!-- 返回按钮 -->
     <view class="back-btn" @click="goBack">
-      <uni-icons type="left" size="24" color="#333"></uni-icons>
+      <uni-icons type="left" size="24" color="#17181c"></uni-icons>
     </view>
 
     <!-- 主要内容区 -->
@@ -25,7 +25,7 @@
         <!-- 手机号输入 -->
         <view class="input-group">
           <view class="input-icon">
-            <uni-icons type="phone-filled" size="20" color="#999"></uni-icons>
+            <uni-icons type="phone-filled" size="20" color="#a6abb5"></uni-icons>
           </view>
           <input 
             v-model="phone" 
@@ -40,7 +40,7 @@
         <!-- 验证码输入 -->
         <view class="input-group">
           <view class="input-icon">
-            <uni-icons type="locked-filled" size="20" color="#999"></uni-icons>
+            <uni-icons type="locked-filled" size="20" color="#a6abb5"></uni-icons>
           </view>
           <input 
             v-model="code" 
@@ -266,7 +266,7 @@ export default {
 <style lang="scss" scoped>
 .login-page {
   min-height: 100vh;
-  background: linear-gradient(180deg, #FFF5F0 0%, #FFFFFF 50%, #F8F9FA 100%);
+  background: linear-gradient(180deg, #fff4ef 0%, #ffffff 45%, #f6f7f9 100%);
   position: relative;
   overflow: hidden;
 }
@@ -289,7 +289,7 @@ export default {
     &.circle-1 {
       width: 600rpx;
       height: 600rpx;
-      background: linear-gradient(135deg, #FF6B35 0%, #F7931E 100%);
+      background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
       top: -200rpx;
       right: -200rpx;
     }
@@ -297,7 +297,7 @@ export default {
     &.circle-2 {
       width: 400rpx;
       height: 400rpx;
-      background: linear-gradient(135deg, #FF8563 0%, #FFB088 100%);
+      background: linear-gradient(135deg, #ff8e53 0%, #ffb088 100%);
       top: 100rpx;
       left: -150rpx;
     }
@@ -305,7 +305,7 @@ export default {
     &.circle-3 {
       width: 300rpx;
       height: 300rpx;
-      background: linear-gradient(135deg, #FFD8C8 0%, #FFE8E0 100%);
+      background: linear-gradient(135deg, #ffd8c8 0%, #ffe8e0 100%);
       top: 300rpx;
       right: 50rpx;
     }
@@ -324,7 +324,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(23, 24, 28, 0.08);
   z-index: 10;
   
   &:active {
@@ -347,7 +347,7 @@ export default {
     display: block;
     font-size: 56rpx;
     font-weight: 700;
-    color: #333;
+    color: #17181c;
     margin-bottom: 16rpx;
     letter-spacing: 2rpx;
   }
@@ -355,7 +355,7 @@ export default {
   .welcome-subtitle {
     display: block;
     font-size: 28rpx;
-    color: #999;
+    color: #a6abb5;
   }
 }
 
@@ -364,12 +364,12 @@ export default {
   background: #fff;
   border-radius: 32rpx;
   padding: 50rpx 40rpx;
-  box-shadow: 0 8rpx 40rpx rgba(0, 0, 0, 0.06);
+  box-shadow: 0 8rpx 40rpx rgba(23, 24, 28, 0.06);
   
   .input-group {
     display: flex;
     align-items: center;
-    background: #F8F9FA;
+    background: #f6f7f9;
     border-radius: 20rpx;
     padding: 24rpx 28rpx;
     margin-bottom: 30rpx;
@@ -377,9 +377,9 @@ export default {
     transition: all 0.3s;
     
     &:focus-within {
-      border-color: #FF6B35;
-      background: #FFF;
-      box-shadow: 0 4rpx 16rpx rgba(255, 107, 53, 0.1);
+      border-color: #ff5d3a;
+      background: #fff;
+      box-shadow: 0 4rpx 16rpx rgba(255, 93, 58, 0.1);
     }
     
     &:last-of-type {
@@ -400,13 +400,13 @@ export default {
     .input-field {
       flex: 1;
       font-size: 30rpx;
-      color: #333;
+      color: #17181c;
       height: 44rpx;
       line-height: 44rpx;
     }
     
     .input-placeholder {
-      color: #BBB;
+      color: #c9cdd4;
       font-size: 28rpx;
     }
     
@@ -417,8 +417,8 @@ export default {
     
     .code-btn {
       padding: 16rpx 20rpx;
-      background: linear-gradient(135deg, #FF6B35 0%, #F7931E 100%);
-      border-radius: 12rpx;
+      background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
+      border-radius: 999rpx;
       margin-left: 16rpx;
       flex-shrink: 0;
       min-width: 140rpx;
@@ -429,15 +429,15 @@ export default {
       &-text {
         font-size: 24rpx;
         color: #fff;
-        font-weight: 500;
+        font-weight: 600;
         white-space: nowrap;
       }
       
       &-disabled {
-        background: #E0E0E0;
+        background: #e5e7eb;
         
         .code-btn-text {
-          color: #999;
+          color: #a6abb5;
         }
       }
       
@@ -449,12 +449,12 @@ export default {
   
   .login-btn {
     height: 96rpx;
-    background: linear-gradient(135deg, #FFD8C8 0%, #FFE8E0 100%);
-    border-radius: 48rpx;
+    background: #ffe3da;
+    border-radius: 999rpx;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8rpx 24rpx rgba(255, 107, 53, 0.15);
+    box-shadow: none;
     transition: all 0.3s;
     
     &-text {
@@ -465,8 +465,8 @@ export default {
     }
     
     &-active {
-      background: linear-gradient(135deg, #FF6B35 0%, #F7931E 100%);
-      box-shadow: 0 8rpx 32rpx rgba(255, 107, 53, 0.35);
+      background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
+      box-shadow: 0 8rpx 32rpx rgba(255, 93, 58, 0.32);
     }
     
     &:active.login-btn-active {
@@ -491,7 +491,7 @@ export default {
       width: 32rpx;
       height: 32rpx;
       border-radius: 8rpx;
-      border: 2rpx solid #CCC;
+      border: 2rpx solid #c9cdd4;
       margin-right: 12rpx;
       display: flex;
       align-items: center;
@@ -499,14 +499,14 @@ export default {
       transition: all 0.2s;
       
       &-checked {
-        background: linear-gradient(135deg, #FF6B35 0%, #F7931E 100%);
-        border-color: #FF6B35;
+        background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
+        border-color: #ff5d3a;
       }
     }
     
     .protocol-text {
       font-size: 24rpx;
-      color: #999;
+      color: #a6abb5;
     }
   }
   
@@ -516,13 +516,13 @@ export default {
     
     .protocol-text {
       font-size: 24rpx;
-      color: #999;
+      color: #a6abb5;
       margin: 0 4rpx;
     }
     
     .protocol-link {
       font-size: 24rpx;
-      color: #FF6B35;
+      color: #ff5d3a;
       font-weight: 500;
       
       &:active {
@@ -542,7 +542,7 @@ export default {
   
   .slogan {
     font-size: 24rpx;
-    color: #CCC;
+    color: #c9cdd4;
     letter-spacing: 4rpx;
   }
 }

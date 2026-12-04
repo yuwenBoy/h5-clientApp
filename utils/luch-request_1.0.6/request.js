@@ -120,11 +120,14 @@ export default class Request {
 	 * @returns {Promise<unknown>}
 	 */
 	async request(options = {}) {
-		if (!router.$Route.meta.hideLoading) {
-			// 显示加载中
+		// 全局 loading 默认关闭：uni-h5 的 toast 组件把 showLoading/showToast 共用一个状态，
+		// 两者交叠时 hideLoading 会被忽略，深色“加载中”遮罩会残留并遮住页面。
+		// 各页面已有骨架屏/局部 loading，需要全局提示时用 options.custom.showLoading 显式开启。
+		const custom = options.custom || {}
+		const needLoading = custom.showLoading === true
+		if (needLoading) {
 			uni.showLoading({
 				title: '加载中...',
-				modal: 'custom-loading',
 			})
 		}
 		options.baseUrl = this.config.baseUrl
@@ -192,8 +195,7 @@ export default class Request {
 				sslVerify: _config.sslVerify,
 				// #endif
 				complete: (response) => {
-					if (!router.$Route.meta.hideLoading) {
-						// 显示加载中
+					if (needLoading) {
 						uni.hideLoading()
 					}
 					if (response.errMsg === 'request:fail') {

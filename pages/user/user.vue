@@ -25,7 +25,7 @@
 						<text class="user-phone">{{ isLogin ? formatPhone(userInfo.phone) : '点击登录享受更多服务' }}</text>
 					</view>
 					<view class="arrow-btn">
-						<uni-icons :size="18" color="#999" type="arrowright" />
+						<uni-icons :size="18" color="#a6abb5" type="arrowright" />
 					</view>
 				</view>
 
@@ -57,7 +57,7 @@
 				<text class="section-title">我的订单</text>
 				<view class="more-link" @click="toOrder(0)">
 					<text class="more-text">查看全部</text>
-					<uni-icons :size="14" color="#999" type="arrowright" />
+					<uni-icons :size="14" color="#a6abb5" type="arrowright" />
 				</view>
 			</view>
 			<view class="order-grid">
@@ -92,7 +92,7 @@
 						</view>
 						<text class="menu-text">我的地址</text>
 					</view>
-					<uni-icons :size="16" color="#ccc" type="arrowright" />
+					<uni-icons :size="16" color="#c9cdd4" type="arrowright" />
 				</view>
 				<view class="menu-item" @click="toOrder">
 					<view class="menu-left">
@@ -101,7 +101,7 @@
 						</view>
 						<text class="menu-text">全部订单</text>
 					</view>
-					<uni-icons :size="16" color="#ccc" type="arrowright" />
+					<uni-icons :size="16" color="#c9cdd4" type="arrowright" />
 				</view>
 				<view class="menu-item" @click="isLogin ? handleLogout() : toLogin()">
 					<view class="menu-left">
@@ -110,7 +110,7 @@
 						</view>
 						<text class="menu-text">{{ isLogin ? '退出登录' : '登录/注册' }}</text>
 					</view>
-					<uni-icons :size="16" color="#ccc" type="arrowright" />
+					<uni-icons :size="16" color="#c9cdd4" type="arrowright" />
 				</view>
 				<view class="menu-item" @click="contactChat">
 					<view class="menu-left">
@@ -119,7 +119,7 @@
 						</view>
 						<text class="menu-text">联系客服</text>
 					</view>
-					<uni-icons :size="16" color="#ccc" type="arrowright" />
+					<uni-icons :size="16" color="#c9cdd4" type="arrowright" />
 				</view>
 				<view class="menu-item">
 					<view class="menu-left">
@@ -128,7 +128,7 @@
 						</view>
 						<text class="menu-text">设置</text>
 					</view>
-					<uni-icons :size="16" color="#ccc" type="arrowright" />
+					<uni-icons :size="16" color="#c9cdd4" type="arrowright" />
 				</view>
 			</view>
 		</view>
@@ -348,7 +348,7 @@
 <style lang="less" scoped>
 	.page-container {
 		height: 100vh;
-		background: linear-gradient(180deg, #f8f9fa 0%, #f0f2f5 100%);
+		background: #f6f7f9;
 	}
 
 	// 顶部用户信息区域
@@ -364,7 +364,7 @@
 			left: 0;
 			right: 0;
 			height: 400rpx;
-			background: linear-gradient(135deg, #ff6b35 0%, #f7931e 50%, #ff9f43 100%);
+			background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
 			border-bottom-left-radius: 60rpx;
 			border-bottom-right-radius: 60rpx;
 			overflow: hidden;
@@ -376,7 +376,7 @@
 				right: -20%;
 				width: 400rpx;
 				height: 400rpx;
-				background: rgba(255, 255, 255, 0.1);
+				background: rgba(255, 255, 255, 0.12);
 				border-radius: 50%;
 			}
 
@@ -400,7 +400,7 @@
 		background: #fff;
 		border-radius: 24rpx;
 		padding: 40rpx 30rpx;
-		box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.08);
+		box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.06);
 	}
 
 	// 头像区域
@@ -418,14 +418,14 @@
 				height: 120rpx;
 				border-radius: 50%;
 				border: 4rpx solid #fff;
-				box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.1);
+				box-shadow: 0 4rpx 16rpx rgba(23, 24, 28, 0.1);
 			}
 
 			.vip-badge {
 				position: absolute;
 				bottom: 0;
 				right: 0;
-				background: linear-gradient(135deg, #ffd700 0%, #ffb700 100%);
+				background: linear-gradient(135deg, #ffd666 0%, #ffae1f 100%);
 				padding: 4rpx 12rpx;
 				border-radius: 20rpx;
 				border: 2rpx solid #fff;
@@ -443,7 +443,7 @@
 				right: 0;
 				width: 40rpx;
 				height: 40rpx;
-				background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+				background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
 				border-radius: 50%;
 				border: 2rpx solid #fff;
 				display: flex;
@@ -459,14 +459,14 @@
 
 			.user-name {
 				font-size: 36rpx;
-				font-weight: 600;
-				color: #333;
+				font-weight: 700;
+				color: #17181c;
 				margin-bottom: 8rpx;
 			}
 
 			.user-phone {
 				font-size: 26rpx;
-				color: #999;
+				color: #a6abb5;
 			}
 		}
 
@@ -476,7 +476,7 @@
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			background: #f5f5f5;
+			background: #f6f7f9;
 			border-radius: 50%;
 		}
 	}
@@ -486,7 +486,7 @@
 		display: flex;
 		justify-content: space-around;
 		padding-top: 30rpx;
-		border-top: 2rpx solid #f5f5f5;
+		border-top: 2rpx solid #f0f1f4;
 
 		.stat-item {
 			display: flex;
@@ -496,24 +496,24 @@
 			.stat-num {
 				font-size: 40rpx;
 				font-weight: 700;
-				color: #333;
+				color: #17181c;
 				margin-bottom: 8rpx;
 			}
 
 			.stat-label {
 				font-size: 24rpx;
-				color: #666;
+				color: #6e7480;
 			}
 		}
 	}
 
 	// 卡片通用样式
 	.section-card {
-		margin: 20rpx 30rpx;
+		margin: 20rpx 24rpx;
 		background: #fff;
-		border-radius: 20rpx;
+		border-radius: 24rpx;
 		padding: 30rpx;
-		box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+		box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
 	}
 
 	// 区块头部
@@ -525,8 +525,8 @@
 
 		.section-title {
 			font-size: 32rpx;
-			font-weight: 600;
-			color: #333;
+			font-weight: 700;
+			color: #17181c;
 		}
 
 		.more-link {
@@ -535,7 +535,7 @@
 
 			.more-text {
 				font-size: 24rpx;
-				color: #999;
+				color: #a6abb5;
 				margin-right: 4rpx;
 			}
 		}
@@ -554,7 +554,7 @@
 			.order-icon {
 				width: 80rpx;
 				height: 80rpx;
-				border-radius: 50%;
+				border-radius: 24rpx;
 				margin-bottom: 16rpx;
 				position: relative;
 				display: flex;
@@ -562,38 +562,38 @@
 				justify-content: center;
 
 				&.pending {
-					background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+					background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
 				}
 
 				&.paid {
-					background: linear-gradient(135deg, #4ecdc4 0%, #44a3aa 100%);
+					background: linear-gradient(135deg, #34d399 0%, #12b76a 100%);
 				}
 
 				&.shipping {
-					background: linear-gradient(135deg, #45b7d1 0%, #3498db 100%);
+					background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
 				}
 
 				&.completed {
-					background: linear-gradient(135deg, #96ceb4 0%, #7cb89f 100%);
+					background: linear-gradient(135deg, #34d399 0%, #0e9f6e 100%);
 				}
 
 				&.refund {
-					background: linear-gradient(135deg, #feca57 0%, #ff9f43 100%);
+					background: linear-gradient(135deg, #fbbf24 0%, #ffae1f 100%);
 				}
 
 				&.receiving {
-					background: linear-gradient(135deg, #a29bfe 0%, #6c5ce7 100%);
+					background: linear-gradient(135deg, #a78bfa 0%, #7c5cfc 100%);
 				}
 
 				&.closed {
-					background: linear-gradient(135deg, #a0a0a0 0%, #707070 100%);
+					background: linear-gradient(135deg, #b6bcc7 0%, #8e95a3 100%);
 				}
 
 				.badge {
 					position: absolute;
 					top: -8rpx;
 					right: -8rpx;
-					background: #ff4757;
+					background: #f04438;
 					color: #fff;
 					font-size: 20rpx;
 					padding: 2rpx 12rpx;
@@ -604,14 +604,14 @@
 
 			.order-label {
 				font-size: 24rpx;
-				color: #666;
+				color: #6e7480;
 			}
 		}
 	}
 
 	// 菜单区域
 	.menu-section {
-		padding: 0 30rpx;
+		padding: 0 24rpx;
 	}
 
 	.menu-list {
@@ -620,7 +620,7 @@
 			align-items: center;
 			justify-content: space-between;
 			padding: 30rpx 0;
-			border-bottom: 2rpx solid #f5f5f5;
+			border-bottom: 2rpx solid #f0f1f4;
 
 			&:last-child {
 				border-bottom: none;
@@ -644,33 +644,33 @@
 					margin-right: 20rpx;
 
 					&.address {
-						background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+						background: linear-gradient(135deg, #818cf8 0%, #6366f1 100%);
 					}
 
 					&.order {
-						background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+						background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
 					}
 
 					&.login {
-						background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+						background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
 					}
 
 					&.service {
-						background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+						background: linear-gradient(135deg, #34d399 0%, #12b76a 100%);
 					}
 
 					&.setting {
-						background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+						background: linear-gradient(135deg, #fbbf24 0%, #ffae1f 100%);
 					}
 
 					&.logout {
-						background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+						background: linear-gradient(135deg, #b6bcc7 0%, #8e95a3 100%);
 					}
 				}
 
 				.menu-text {
 					font-size: 28rpx;
-					color: #333;
+					color: #17181c;
 				}
 			}
 		}

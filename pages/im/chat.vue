@@ -62,6 +62,7 @@
 
 <script>
 	import socketClient from '@/utils/socket.js'
+	import { SOCKET_URL } from '@/utils/server.js'
 
 	export default {
 		data() {
@@ -320,17 +321,8 @@
 			initWebSocket() {
 				// 等待socket.io客户端加载完成
 				this.waitForSocketIO(() => {
-					// 构建WebSocket连接地址（匹配后端NestJS配置）
-					const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-					const host = location.hostname
-					// 后端WebSocket服务运行在端口9000（固定）
-					const port = '9000'
-					// 后端配置：命名空间 /chat，路径 /socket.io
-					// socket.io会自动处理命名空间，这里使用socket.io客户端的方式
-					const socketUrl = `${protocol}//${host}:${port}`
-
-					console.log('WebSocket连接地址:', socketUrl)
-					socketClient.init(socketUrl, this.currentUserId)
+					console.log('WebSocket连接地址:', SOCKET_URL)
+					socketClient.init(SOCKET_URL, this.currentUserId)
 
 					// 检查是否已经连接（从消息列表页进入时socket可能已连接）
 					if (socketClient.isConnected()) {
@@ -511,14 +503,14 @@
 		height: 100vh;
 		display: flex;
 		flex-direction: column;
-		background: #ededed;
+		background: #f6f7f9;
 	}
 
 	.load-more-tip {
 		text-align: center;
 		padding: 20rpx 0;
 		font-size: 24rpx;
-		color: #999;
+		color: #a6abb5;
 	}
 
 	.chat-header {
@@ -527,8 +519,8 @@
 		height: 88rpx;
 		background: #fff;
 		padding: 0 24rpx;
-		border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
+		border-bottom: 1rpx solid rgba(23, 24, 28, 0.05);
+		box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.03);
 
 		.header-left {
 			width: 60rpx;
@@ -538,7 +530,7 @@
 
 		.header-icon {
 			font-size: 40rpx;
-			color: #333;
+			color: #17181c;
 		}
 
 		.header-center {
@@ -551,7 +543,7 @@
 			.header-title {
 				font-size: 32rpx;
 				font-weight: 500;
-				color: #333;
+				color: #17181c;
 				overflow: hidden;
 				text-overflow: ellipsis;
 				white-space: nowrap;
@@ -585,9 +577,9 @@
 
 		.time-text {
 			font-size: 22rpx;
-			color: #888;
+			color: #a6abb5;
 			padding: 6rpx 24rpx;
-			background: rgba(0, 0, 0, 0.08);
+			background: rgba(23, 24, 28, 0.06);
 			border-radius: 24rpx;
 		}
 	}
@@ -605,23 +597,23 @@
 			}
 
 			.message-bubble {
-				background: linear-gradient(135deg, #ff6b6b 0%, #ff4d4f 100%);
+				background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
 				color: #fff;
 				margin-left: 20rpx;
 				margin-right: 0;
 				border-radius: 20rpx 4rpx 20rpx 20rpx;
-				box-shadow: 0 4rpx 16rpx rgba(255, 77, 79, 0.25);
+				box-shadow: 0 4rpx 16rpx rgba(255, 93, 58, 0.22);
 			}
 		}
 
 		&.message-other {
 			.message-bubble {
 				background: #fff;
-				color: #333;
+				color: #17181c;
 				margin-left: 20rpx;
 				margin-right: 0;
 				border-radius: 4rpx 20rpx 20rpx 20rpx;
-				box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+				box-shadow: 0 4rpx 16rpx rgba(23, 24, 28, 0.04);
 			}
 		}
 
@@ -630,8 +622,8 @@
 			height: 80rpx;
 			border-radius: 50%;
 			flex-shrink: 0;
-			background: #ddd;
-			box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+			background: #dfe2e8;
+			box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.06);
 		}
 
 		.message-wrapper {
@@ -658,11 +650,11 @@
 
 				.read-text {
 					font-size: 22rpx;
-					color: #ff4d4f;
+					color: #ff5d3a;
 					font-weight: 500;
 
 					&.read {
-						color: #999;
+						color: #a6abb5;
 						font-weight: normal;
 					}
 				}
@@ -679,14 +671,14 @@
 
 		.empty-text {
 			font-size: 28rpx;
-			color: #999;
+			color: #a6abb5;
 			margin-top: 20rpx;
 		}
 	}
 
 	.chat-footer {
-		background: #fafafa;
-		border-top: 1rpx solid rgba(0, 0, 0, 0.05);
+		background: #fff;
+		border-top: 1rpx solid rgba(23, 24, 28, 0.05);
 		padding: 20rpx 24rpx;
 		padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
 
@@ -699,19 +691,19 @@
 				flex: 1;
 				height: 72rpx;
 				padding: 0 36rpx;
-				background: #fff;
-				border: 1rpx solid rgba(0, 0, 0, 0.08);
+				background: #f6f7f9;
+				border: 1rpx solid transparent;
 				border-radius: 36rpx;
 				font-size: 30rpx;
 				box-sizing: border-box;
 				line-height: 72rpx;
-				box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+				box-shadow: none;
 			}
 
 			.send-btn {
 				height: 72rpx;
 				padding: 0 40rpx;
-				background: linear-gradient(135deg, #ff6b6b 0%, #ff4d4f 100%);
+				background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
 				color: #fff;
 				border: none;
 				border-radius: 36rpx;
@@ -720,7 +712,7 @@
 				line-height: 72rpx;
 				text-align: center;
 				flex-shrink: 0;
-				box-shadow: 0 4rpx 12rpx rgba(255, 77, 79, 0.3);
+				box-shadow: 0 4rpx 12rpx rgba(255, 93, 58, 0.28);
 				transition: transform 0.1s ease;
 
 				&:active {
@@ -728,7 +720,7 @@
 				}
 
 				&[disabled] {
-					background: #ccc;
+					background: #d9dce1;
 					box-shadow: none;
 				}
 			}

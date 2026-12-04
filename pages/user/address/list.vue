@@ -77,7 +77,7 @@
             </view>
             
             <view class="drag-hint">
-              <uni-icons type="left" size="14" color="#ccc"></uni-icons>
+              <uni-icons type="left" size="14" color="#17181c"></uni-icons>
             </view>
           </view>
         </view>
@@ -91,7 +91,7 @@
     <view class="empty-state" v-else>
       <view class="empty-illustration">
         <view class="empty-bg">
-          <uni-icons type="location" size="80" color="#ddd"></uni-icons>
+          <uni-icons type="location" size="80" color="#dfe2e8"></uni-icons>
         </view>
       </view>
       <text class="empty-title">暂无收货地址</text>
@@ -364,7 +364,7 @@ export default {
       uni.showModal({
         title: '删除地址',
         content: `确定删除选中的 ${this.selectedIds.length} 个地址吗？`,
-        confirmColor: '#ff6000',
+        confirmColor: '#ff5d3a',
         success: async (res) => {
           if (res.confirm) {
             try {
@@ -403,7 +403,7 @@ export default {
       uni.showModal({
         title: '设置默认地址',
         content: '确定将该地址设为默认地址吗？',
-        confirmColor: '#ff6b35',
+        confirmColor: '#ff5d3a',
         success: async (res) => {
           if (res.confirm) {
             try {
@@ -427,7 +427,7 @@ export default {
       uni.showModal({
         title: '删除地址',
         content: '确定删除该地址吗？删除后不可恢复',
-        confirmColor: '#ff6b35',
+        confirmColor: '#ff5d3a',
         success: async (res) => {
           if (res.confirm) {
             try {
@@ -461,7 +461,7 @@ export default {
 <style lang="scss" scoped>
 .address-page {
   min-height: 100vh;
-  background: #f5f6f7;
+  background: $app-bg;
 }
 
 // 导航栏
@@ -474,6 +474,7 @@ export default {
   position: sticky;
   top: 0;
   z-index: 100;
+  border-bottom: 1rpx solid $app-line;
 
   .nav-left {
     display: flex;
@@ -500,8 +501,8 @@ export default {
 
   .nav-title {
     font-size: 34rpx;
-    font-weight: 500;
-    color: #333;
+    font-weight: 700;
+    color: $app-text;
   }
 
   .nav-right {
@@ -513,12 +514,12 @@ export default {
       font-size: 28rpx;
 
       &.manage {
-        color: #666;
+        color: $app-text-secondary;
       }
 
       &.add {
-        color: #ff6000;
-        font-weight: 500;
+        color: $app-primary;
+        font-weight: 600;
       }
     }
   }
@@ -536,10 +537,13 @@ export default {
 
   .address-card {
     position: relative;
-    margin-bottom: 0;
-    border-radius: 0;
+    margin: 20rpx 24rpx;
+    border-radius: $app-radius-lg;
     overflow: hidden;
-    background: transparent;
+
+    &:first-child {
+      margin-top: 24rpx;
+    }
   }
 
   // 滑动操作按钮 - 固定在右侧，初始被内容层覆盖
@@ -561,23 +565,23 @@ export default {
       gap: 8rpx;
 
       &.default {
-        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
       }
 
       &.edit {
-        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        background: linear-gradient(135deg, #a78bfa 0%, #7c5cfc 100%);
       }
 
       &.delete {
-        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
-        border-top-right-radius: 20rpx;
-        border-bottom-right-radius: 20rpx;
+        background: linear-gradient(135deg, #f97066 0%, #f04438 100%);
+        border-top-right-radius: $app-radius-lg;
+        border-bottom-right-radius: $app-radius-lg;
       }
 
       &-text {
         font-size: 22rpx;
         color: #fff;
-        font-weight: 500;
+        font-weight: 600;
       }
     }
   }
@@ -588,13 +592,14 @@ export default {
     z-index: 2;
     width: 100%;
     background: #fff;
-    border-radius: 0;
+    border-radius: $app-radius-lg;
     padding: 30rpx;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     min-width: 0;
     transition: transform 0.3s ease;
+    box-shadow: $app-shadow-card;
 
     .card-main {
       flex: 1;
@@ -612,7 +617,7 @@ export default {
         flex: 1;
         font-size: 32rpx;
         font-weight: 600;
-        color: #333;
+        color: $app-text;
         line-height: 1.5;
         word-break: break-all;
       }
@@ -627,20 +632,20 @@ export default {
 
       .user-name {
         font-size: 26rpx;
-        color: #666;
+        color: $app-text-secondary;
       }
 
       .user-phone {
         font-size: 26rpx;
-        color: #666;
+        color: $app-text-secondary;
       }
 			
 			.default-badge {
-			  background: #fff0e8;
-			  color: #ff6000;
+			  background: $app-primary-soft;
+			  color: $app-primary;
 			  font-size: 22rpx;
-			  padding: 4rpx 12rpx;
-			  border-radius: 4rpx;
+			  padding: 4rpx 14rpx;
+			  border-radius: 999rpx;
 			  margin-left: 16rpx;
 			  flex-shrink: 0;
 			}
@@ -656,7 +661,7 @@ export default {
   .list-tips {
     text-align: center;
     font-size: 24rpx;
-    color: #999;
+    color: $app-text-tertiary;
     padding: 20rpx;
   }
 
@@ -683,32 +688,32 @@ export default {
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 8rpx 40rpx rgba(0, 0, 0, 0.08);
+      box-shadow: 0 8rpx 40rpx rgba(23, 24, 28, 0.08);
     }
   }
 
   .empty-title {
     font-size: 36rpx;
-    font-weight: 600;
-    color: #333;
+    font-weight: 700;
+    color: $app-text;
     margin-bottom: 16rpx;
   }
 
   .empty-desc {
     font-size: 28rpx;
-    color: #999;
+    color: $app-text-tertiary;
     margin-bottom: 60rpx;
   }
 
   .empty-btn {
     width: 400rpx;
     height: 88rpx;
-    background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
-    border-radius: 44rpx;
+    background: $app-gradient-btn;
+    border-radius: 999rpx;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8rpx 24rpx rgba(255, 107, 53, 0.3);
+    box-shadow: 0 8rpx 24rpx rgba(255, 93, 58, 0.3);
 
     &:active {
       opacity: 0.9;
@@ -717,7 +722,7 @@ export default {
     .empty-btn-text {
       font-size: 30rpx;
       color: #fff;
-      font-weight: 500;
+      font-weight: 600;
     }
   }
 }
@@ -730,7 +735,7 @@ export default {
   right: 0;
   padding: 20rpx 40rpx calc(20rpx + env(safe-area-inset-bottom));
   background: #fff;
-  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.06);
+  box-shadow: $app-shadow-float;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -751,15 +756,15 @@ export default {
     .checkbox {
       width: 40rpx;
       height: 40rpx;
-      border: 2rpx solid #ddd;
+      border: 2rpx solid $app-line;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
 
       &.checked {
-        background: #ff6000;
-        border-color: #ff6000;
+        background: $app-primary;
+        border-color: $app-primary;
       }
 
       .check-icon {
@@ -772,27 +777,27 @@ export default {
 
     .select-text {
       font-size: 28rpx;
-      color: #666;
+      color: $app-text-secondary;
     }
   }
 
   .delete-btn {
-    height: 72rpx;
-    padding: 0 40rpx;
-    background: #ff4d4f;
-    border-radius: 8rpx;
+    height: 76rpx;
+    padding: 0 44rpx;
+    background: $app-danger;
+    border-radius: 999rpx;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &.disabled {
-      background: #ccc;
+      background: #d9dce1;
     }
 
     .delete-text {
       font-size: 28rpx;
       color: #fff;
-      font-weight: 500;
+      font-weight: 600;
     }
   }
 }
@@ -807,15 +812,15 @@ export default {
   .checkbox {
     width: 40rpx;
     height: 40rpx;
-    border: 2rpx solid #ddd;
+    border: 2rpx solid $app-line;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &.checked {
-      background: #ff6000;
-      border-color: #ff6000;
+      background: $app-primary;
+      border-color: $app-primary;
     }
 
     .check-icon {

@@ -7,7 +7,7 @@
 					<image class="back-icon" src="/static/img/back-icon.png" mode="widthFix" />
 				</view>
 				<view class="nav-search">
-					<uni-icons type="search" size="18" color="#999" />
+					<uni-icons type="search" size="18" color="#a6abb5" />
 					<input
 						class="search-input"
 						v-model="searchKeyword"
@@ -16,7 +16,7 @@
 						confirm-type="search"
 					/>
 					<view class="search-clear" v-if="searchKeyword" @click.stop="clearSearch">
-						<uni-icons type="clear" size="16" color="#999" />
+						<uni-icons type="clear" size="16" color="#a6abb5" />
 					</view>
 				</view>
 			</view>
@@ -63,7 +63,7 @@
 						v-if="isSameCity(name, currentCity)"
 						type="checkmarkempty"
 						size="20"
-						color="#ff6200"
+						color="#ff5d3a"
 					/>
 				</view>
 			</view>
@@ -252,9 +252,9 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-$theme: #ff6200;
-$bg: #f5f5f5;
-$divider: #ededed;
+$theme: $app-primary;
+$bg: $app-bg;
+$divider: $app-line;
 
 .city-page {
 	min-height: 100vh;
@@ -270,6 +270,7 @@ $divider: #ededed;
 	background: #fff;
 	padding-top: env(safe-area-inset-top);
 	padding-top: constant(safe-area-inset-top);
+	border-bottom: 1rpx solid $divider;
 }
 
 .nav-row {
@@ -301,8 +302,8 @@ $divider: #ededed;
 	align-items: center;
 	height: 72rpx;
 	padding: 0 24rpx;
-	background: #f5f6f7;
-	border-radius: 36rpx;
+	background: $bg;
+	border-radius: 999rpx;
 	box-sizing: border-box;
 }
 
@@ -312,7 +313,7 @@ $divider: #ededed;
 	width: 0;
 	margin-left: 12rpx;
 	font-size: 28rpx;
-	color: #333;
+	color: $app-text;
 	height: 72rpx;
 	line-height: 72rpx;
 	background: transparent;
@@ -320,7 +321,7 @@ $divider: #ededed;
 }
 
 .search-placeholder {
-	color: #999;
+	color: $app-text-tertiary;
 	font-size: 28rpx;
 }
 
@@ -353,7 +354,7 @@ $divider: #ededed;
 
 .section-label {
 	font-size: 26rpx;
-	color: #999;
+	color: $app-text-tertiary;
 	line-height: 36rpx;
 	margin-bottom: 16rpx;
 }
@@ -371,15 +372,16 @@ $divider: #ededed;
 	line-height: 72rpx;
 	text-align: center;
 	font-size: 28rpx;
-	color: #333;
-	background: #f5f5f5;
-	border-radius: 8rpx;
+	color: $app-text;
+	background: $bg;
+	border-radius: 999rpx;
 	box-sizing: border-box;
 }
 
 .hot-item.active {
-	color: $theme;
-	background: #fff5ef;
+	color: $app-primary;
+	background: $app-primary-soft;
+	font-weight: 600;
 }
 
 .letter-section {
@@ -389,7 +391,7 @@ $divider: #ededed;
 .letter-label {
 	padding: 16rpx 32rpx 8rpx;
 	font-size: 26rpx;
-	color: #999;
+	color: $app-text-tertiary;
 	line-height: 36rpx;
 	background: $bg;
 }
@@ -405,24 +407,24 @@ $divider: #ededed;
 }
 
 .city-item.active {
-	background: #fff7f2;
+	background: $app-primary-soft;
 
 	.city-name {
-		color: $theme;
-		font-weight: 500;
+		color: $app-primary;
+		font-weight: 600;
 	}
 }
 
 .city-name {
 	font-size: 30rpx;
-	color: #333;
+	color: $app-text;
 }
 
 .empty-tip {
 	padding: 100rpx 32rpx;
 	text-align: center;
 	font-size: 28rpx;
-	color: #999;
+	color: $app-text-tertiary;
 }
 
 .list-bottom {
@@ -443,13 +445,13 @@ $divider: #ededed;
 
 .index-char {
 	font-size: 20rpx;
-	color: #999;
+	color: $app-text-tertiary;
 	line-height: 28rpx;
 	padding: 2rpx 6rpx;
 }
 
 .index-char.active {
-	color: $theme;
+	color: $app-primary;
 	font-weight: 600;
 }
 
@@ -462,11 +464,11 @@ $divider: #ededed;
 	height: 128rpx;
 	line-height: 128rpx;
 	text-align: center;
-	background: rgba(0, 0, 0, 0.5);
+	background: rgba(23, 24, 28, 0.55);
 	color: #fff;
 	font-size: 64rpx;
 	font-weight: 600;
-	border-radius: 16rpx;
+	border-radius: 24rpx;
 	z-index: 200;
 	pointer-events: none;
 }

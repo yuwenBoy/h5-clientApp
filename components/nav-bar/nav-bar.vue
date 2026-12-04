@@ -71,7 +71,7 @@
 				default: false
 			},
 			storeId: {
-				type: String,
+				type: [String, Number],
 				default: ''
 			}
 		},

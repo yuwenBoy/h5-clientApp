@@ -27,6 +27,7 @@
 
 <script>
 import socketClient from '@/utils/socket.js'
+import { SOCKET_URL } from '@/utils/server.js'
 
 export default {
   data() {
@@ -78,11 +79,7 @@ export default {
       // 等待 socket.io 客户端加载完成
       this.waitForSocketIO(() => {
         // 先初始化WebSocket连接（如果尚未连接）
-        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-        const host = location.hostname
-        const port = '9000'
-        const socketUrl = `${protocol}//${host}:${port}`
-        socketClient.init(socketUrl, this.currentUserId)
+        socketClient.init(SOCKET_URL, this.currentUserId)
 
         // 连接事件（含重连）
         socketClient.on('connect', () => {
@@ -225,11 +222,11 @@ export default {
 <style lang="scss" scoped>
 .message-list {
   min-height: 100vh;
-  background: #ededed;
+  background: $app-bg;
 }
 
 .message-container {
-  padding: 24rpx 20rpx;
+  padding: 24rpx;
 }
 
 .message-item {
@@ -237,14 +234,14 @@ export default {
   align-items: center;
   background: #fff;
   padding: 28rpx 24rpx;
-  border-radius: 20rpx;
+  border-radius: $app-radius-lg;
   margin-bottom: 20rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+  box-shadow: $app-shadow-card;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   
   &:active {
     transform: scale(0.98);
-    box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4rpx 12rpx rgba(23, 24, 28, 0.04);
   }
   
   .avatar-wrapper {
@@ -256,14 +253,14 @@ export default {
       width: 108rpx;
       height: 108rpx;
       border-radius: 50%;
-      box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+      box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.08);
     }
     
     .unread-badge {
       position: absolute;
       top: -8rpx;
       right: -8rpx;
-      background: linear-gradient(135deg, #ff6b6b 0%, #ff4d4f 100%);
+      background: $app-danger;
       color: #fff;
       font-size: 20rpx;
       font-weight: 500;
@@ -273,7 +270,7 @@ export default {
       height: 36rpx;
       line-height: 32rpx;
       text-align: center;
-      box-shadow: 0 2rpx 8rpx rgba(255, 77, 79, 0.4);
+      box-shadow: 0 2rpx 8rpx rgba(240, 68, 56, 0.35);
       border: 2rpx solid #fff;
     }
   }
@@ -291,7 +288,7 @@ export default {
       .name {
         font-size: 32rpx;
         font-weight: 600;
-        color: #222;
+        color: $app-text;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -300,7 +297,7 @@ export default {
       
       .time {
         font-size: 22rpx;
-        color: #aaa;
+        color: $app-text-tertiary;
         flex-shrink: 0;
       }
     }
@@ -312,7 +309,7 @@ export default {
       
       .last-message {
         font-size: 28rpx;
-        color: #777;
+        color: $app-text-secondary;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -338,7 +335,7 @@ export default {
   
   .empty-text {
     font-size: 30rpx;
-    color: #999;
+    color: $app-text-tertiary;
   }
 }
 </style>

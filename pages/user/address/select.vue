@@ -19,11 +19,11 @@
 					<image class="city-arrow" src="/static/img/city-icon.png" mode="widthFix" />
 				</view>
 				<view class="search-box">
-					<uni-icons type="search" size="18" color="#999" />
+					<uni-icons type="search" size="18" color="#a6abb5" />
 					<input class="search-input" v-model="searchKeyword" placeholder="请输入地址" placeholder-class="search-placeholder"
 						@input="onSearchInput" confirm-type="search" @confirm="doSearch" />
 					<view class="search-clear" v-if="searchKeyword" @click="clearSearch">
-						<uni-icons type="clear" size="16" color="#999" />
+						<uni-icons type="clear" size="16" color="#a6abb5" />
 					</view>
 				</view>
 			</view>
@@ -122,7 +122,7 @@
 						<view class="search-info">
 							<view class="search-name">
 								<text v-for="(part, idx) in highlightText(item.name)" :key="idx"
-									:style="{ color: part.highlight ? '#ff6000' : '#333' }">{{ part.text }}</text>
+									:style="{ color: part.highlight ? '#ff5d3a' : '#17181c' }">{{ part.text }}</text>
 							</view>
 							<text class="search-address">{{ item.cityname }}{{ item.adname }}{{ item.address }}</text>
 						</view>
@@ -133,7 +133,7 @@
 					<view class="search-item more-address" v-if="addressList.length > 0" @click="goMoreAddress">
 						<view class="more-info">
 							<text class="more-text">查看更多地址</text>
-							<uni-icons type="right" size="20" color="#999" />
+							<uni-icons type="right" size="20" color="#a6abb5" />
 						</view>
 					</view>
 				</view>
@@ -227,14 +227,25 @@
 				}
 			},
 
-			/** 保存位置并返回首页刷新门店 */
-			saveLocationAndBack(payload) {
-				const { name, lat, lng, addressId } = payload;
+			/** 保存位置并返回首页刷新门店（无坐标的地址先尝试按地址文本解析坐标） */
+			async saveLocationAndBack(payload) {
+				const { name } = payload;
+				let lat = payload.lat != null ? parseFloat(payload.lat) : null;
+				let lng = payload.lng != null ? parseFloat(payload.lng) : null;
+				if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
+					lat = null;
+					lng = null;
+					const coords = await this.geocodeAddress(name);
+					if (coords) {
+						lat = coords.lat;
+						lng = coords.lng;
+					}
+				}
 				const location = {
 					name,
-					lat: lat != null ? parseFloat(lat) : null,
-					lng: lng != null ? parseFloat(lng) : null,
-					addressId: addressId || null,
+					lat,
+					lng,
+					addressId: payload.addressId || null,
 					source: 'user'
 				};
 				uni.setStorageSync('locationInfo', location);
@@ -249,6 +260,28 @@
 				uni.setStorageSync('homeNeedRefresh', true);
 				uni.showToast({ title: '已切换收货地址', icon: 'success', duration: 800 });
 				setTimeout(() => this.goBack(), 400);
+			},
+
+			/** 地址没有经纬度时，用关键字搜索解析一个坐标（取第一条有效结果） */
+			async geocodeAddress(keyword) {
+				if (!keyword) return null;
+				try {
+					const res = await this.$request.post(this.$apis.common.searchAddress, {
+						keyword,
+						city: this.currentCity
+					});
+					const resultObj = (res && res.success && res.result) || {};
+					for (const key in resultObj) {
+						if (!resultObj.hasOwnProperty(key)) continue;
+						const item = resultObj[key];
+						const lat = parseFloat(item.lat || item.latitude);
+						const lng = parseFloat(item.lng || item.longitude);
+						if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+					}
+				} catch (error) {
+					console.warn('地址坐标解析失败:', error);
+				}
+				return null;
 			},
 
 			markAndSortAddresses(list, lastLocation) {
@@ -417,6 +450,8 @@
 
 			getCurrentLocation() {
 				this.currentLocation = '定位中...';
+				this.currentLat = null;
+				this.currentLng = null;
 				uni.getLocation({
 					type: 'gcj02',
 					success: (res) => {
@@ -425,21 +460,21 @@
 						this.getIpLocation(res.latitude, res.longitude);
 					},
 					fail: () => {
-						this.currentLocation = '获取定位失败';
-						this.currentLat = 39.924195;
-						this.currentLng = 116.603983;
-						this.getIpLocation(this.currentLat, this.currentLng);
+						// GPS 不可用：走真实 IP 定位，不伪造坐标（伪造会让距离全部算错）
+						this.getIpLocation();
 					}
 				});
 			},
       getIpLocation(latitude, longitude) {
-				this.currentLat = latitude;
-				this.currentLng = longitude;
+				this.currentLat = latitude != null ? latitude : null;
+				this.currentLng = longitude != null ? longitude : null;
 				this.currentLocation = '定位中...';
-				this.$request.post(this.$apis.common.ipLocation, {
-					lat: latitude,
-					lng: longitude
-				}).then((res) => {
+				const params = {};
+				if (latitude != null && longitude != null) {
+					params.lat = latitude;
+					params.lng = longitude;
+				}
+				this.$request.post(this.$apis.common.ipLocation, params).then((res) => {
 					if (res.success && res.result) {
 						if (res.result.latitude != null) this.currentLat = parseFloat(res.result.latitude);
 						if (res.result.longitude != null) this.currentLng = parseFloat(res.result.longitude);
@@ -649,7 +684,7 @@
 <style lang="scss" scoped>
 	.address-page {
 		min-height: 100vh;
-		background: #f5f6f7;
+		background: #f6f7f9;
 	}
 
 	.nav-bar {
@@ -687,8 +722,8 @@
 
 		.nav-title {
 			font-size: 34rpx;
-			font-weight: 500;
-			color: #333;
+			font-weight: 700;
+			color: #17181c;
 		}
 	}
 
@@ -716,7 +751,7 @@
 
 			.city-name {
 				font-size: 28rpx;
-				color: #333;
+				color: #17181c;
 			}
 
 			.city-arrow {
@@ -732,7 +767,8 @@
 			gap: 16rpx;
 			padding: 0 24rpx;
 			height: 72rpx;
-			background: #f5f6f7;
+			background: #f6f7f9;
+			border-radius: 999rpx;
 
 			.search-input {
 				flex: 1;
@@ -741,7 +777,7 @@
 			}
 
 			.search-placeholder {
-				color: #999;
+				color: #a6abb5;
 			}
 
 			.search-clear {
@@ -756,14 +792,16 @@
 
 	.section-label {
 		font-size: 28rpx;
-		color: #999;
+		color: #a6abb5;
 		margin-bottom: 16rpx;
 	}
 
 	.location-section {
-		padding: 20rpx 30rpx;
+		padding: 24rpx 30rpx;
 		background: #fff;
-		margin-bottom: 20rpx;
+		margin: 20rpx 24rpx;
+		border-radius: 24rpx;
+		box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
 
 
 		.location-item {
@@ -779,14 +817,14 @@
 			.location-name {
 				flex: 1;
 				font-size: 30rpx;
-				color: #333;
+				color: #17181c;
 				margin-left: 12rpx;
 			}
 
 			.re-locate {
 				font-size: 28rpx;
-				color: #ff6000;
-				font-weight: 500;
+				color: #ff5d3a;
+				font-weight: 600;
 			}
 		}
 
@@ -801,7 +839,7 @@
 	.address-section {
 		.section-label {
 			font-size: 28rpx;
-			color: #999;
+			color: #a6abb5;
 			margin-bottom: 16rpx;
 			padding: 20rpx 30rpx 0;
 		}
@@ -812,10 +850,14 @@
 
 		.address-card {
 			position: relative;
-			margin-bottom: 0;
-			border-radius: 0;
+			margin: 20rpx 24rpx;
+			border-radius: 24rpx;
 			overflow: hidden;
 			background: transparent;
+
+			&:first-child {
+				margin-top: 24rpx;
+			}
 
 			&.is-default {}
 
@@ -837,23 +879,23 @@
 					gap: 8rpx;
 
 					&.default {
-						background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+						background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
 					}
 
 					&.edit {
-						background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+						background: linear-gradient(135deg, #a78bfa 0%, #7c5cfc 100%);
 					}
 
 					&.delete {
-						background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
-						border-top-right-radius: 20rpx;
-						border-bottom-right-radius: 20rpx;
+						background: linear-gradient(135deg, #f97066 0%, #f04438 100%);
+						border-top-right-radius: 24rpx;
+						border-bottom-right-radius: 24rpx;
 					}
 
 					&-text {
 						font-size: 22rpx;
 						color: #fff;
-						font-weight: 500;
+						font-weight: 600;
 					}
 				}
 			}
@@ -863,13 +905,14 @@
 				z-index: 2;
 				width: 100%;
 				background: #fff;
-				border-radius: 0;
+				border-radius: 24rpx;
 				padding: 30rpx;
 				display: flex;
 				align-items: flex-start;
 				justify-content: space-between;
 				min-width: 0;
 				transition: transform 0.3s ease;
+				box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
 			}
 
 			.card-main {
@@ -896,7 +939,7 @@
 			}
 
 			&.is-selected .card-content {
-				background: #fff7f2;
+				background: #fff3ed;
 			}
 
 			.address-row {
@@ -907,7 +950,7 @@
 			.address-text {
 				font-size: 32rpx;
 				font-weight: 600;
-				color: #333;
+				color: #17181c;
 				line-height: 1.5;
 				word-break: break-all;
 				display: block;
@@ -923,19 +966,19 @@
 
 			.user-name {
 				font-size: 26rpx;
-				color: #666;
+				color: #6e7480;
 				flex-shrink: 0;
 			}
 
 			.user-phone {
 				font-size: 26rpx;
-				color: #666;
+				color: #6e7480;
 				flex-shrink: 0;
 			}
 
 			.default-badge {
-				background: #fff0e8;
-				color: #ff6000;
+				background: #fff3ed;
+				color: #ff5d3a;
 				font-size: 22rpx;
 				padding: 4rpx 12rpx;
 				border-radius: 4rpx;
@@ -952,7 +995,7 @@
 		.list-tips {
 			text-align: center;
 			font-size: 24rpx;
-			color: #999;
+			color: #a6abb5;
 			padding: 20rpx 0;
 		}
 
@@ -963,18 +1006,20 @@
 
 	.default-address-info {
 		background: #fff;
-		padding: 20rpx 30rpx;
-		margin-bottom: 20rpx;
+		padding: 24rpx 30rpx;
+		margin: 20rpx 24rpx;
+		border-radius: 24rpx;
+		box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
 
 		.search-box {
 			font-size: 28rpx;
-			color: #999;
+			color: #a6abb5;
 			margin-bottom: 24rpx;
 		}
 
 		.search-address {
 			font-size: 24rpx;
-			color: #999;
+			color: #a6abb5;
 			word-break: break-all;
 		}
 		
@@ -993,7 +1038,7 @@
 		.address-text {
 			font-size: 32rpx;
 			font-weight: 600;
-			color: #333;
+			color: #17181c;
 			line-height: 1.5;
 			word-break: break-all;
 			display: block;
@@ -1009,19 +1054,19 @@
 		
 		.user-name {
 			font-size: 26rpx;
-			color: #666;
+			color: #6e7480;
 			flex-shrink: 0;
 		}
 		
 		.user-phone {
 			font-size: 26rpx;
-			color: #666;
+			color: #6e7480;
 			flex-shrink: 0;
 		}
 		
 		.default-badge {
-			background: #fff0e8;
-			color: #ff6000;
+			background: #fff3ed;
+			color: #ff5d3a;
 			font-size: 22rpx;
 			padding: 4rpx 12rpx;
 			border-radius: 4rpx;
@@ -1032,12 +1077,14 @@
 
 	.search-results {
 		background: #fff;
-		padding: 20rpx;
-		margin-bottom: 20rpx;
+		padding: 24rpx;
+		margin: 20rpx 24rpx;
+		border-radius: 24rpx;
+		box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
 
 		.section-label {
 			font-size: 28rpx;
-			color: #999;
+			color: #a6abb5;
 			margin-bottom: 16rpx;
 		}
 
@@ -1046,7 +1093,7 @@
 				display: flex;
 				align-items: center;
 				padding: 20rpx 0;
-				border-bottom: 1rpx solid #f5f5f5;
+				border-bottom: 1rpx solid #f0f1f4;
 
 				&:last-child {
 					border-bottom: none;
@@ -1054,10 +1101,10 @@
 
 				&.more-address {
 					justify-content: center;
-					background: #fafafa;
-					margin: 16rpx -20rpx -20rpx;
-					padding: 24rpx 20rpx;
-					border-radius: 0 0 16rpx 16rpx;
+					background: #fafbfc;
+					margin: 16rpx -24rpx -24rpx;
+					padding: 24rpx;
+					border-radius: 0 0 24rpx 24rpx;
 
 					.more-info {
 						display: flex;
@@ -1067,7 +1114,7 @@
 
 					.more-text {
 						font-size: 28rpx;
-						color: #666;
+						color: #6e7480;
 					}
 				}
 
@@ -1084,7 +1131,7 @@
 
 					.search-address {
 						font-size: 24rpx;
-						color: #999;
+						color: #a6abb5;
 						word-break: break-all;
 					}
 				}
@@ -1093,7 +1140,7 @@
 					flex-shrink: 0;
 					margin-left: 16rpx;
 					font-size: 24rpx;
-					color: #999;
+					color: #a6abb5;
 					white-space: nowrap;
 				}
 			}
@@ -1118,7 +1165,7 @@
 
 		.empty-text {
 			font-size: 28rpx;
-			color: #999;
+			color: #a6abb5;
 		}
 	}
 
@@ -1130,20 +1177,21 @@
 		padding: 20rpx 30rpx;
 		padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
 		background: #fff;
-		box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
+		box-shadow: 0 -6rpx 24rpx rgba(23, 24, 28, 0.06);
 
 		.bottom-btn {
 			height: 88rpx;
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			border-radius: 44rpx;
+			border-radius: 999rpx;
 
 			&.add {
-				background: linear-gradient(135deg, #ff6000 0%, #ff8c42 100%);
+				background: linear-gradient(135deg, #ff9a44 0%, #ff4e2b 100%);
 				color: #fff;
 				font-size: 32rpx;
-				font-weight: 500;
+				font-weight: 700;
+				box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
 			}
 		}
 	}

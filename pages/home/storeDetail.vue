@@ -39,8 +39,8 @@
 
 			<!-- 门店休息提示条（淘宝闪购风格） -->
 			<view class="store-closed-notice" v-if="!isBusinessOpen">
-				<uni-icons type="info-filled" size="14" color="#ff4d4f" />
-				<text class="notice-text">门店{{ storeInfo.status == 0 || storeInfo.status == '0' ? '已打烊' : '休息中' }}，营业时间 {{ storeInfo.business_hours || '09:00-22:00' }}</text>
+				<uni-icons type="info-filled" size="14" color="#ff5d3a" />
+				<text class="notice-text">门店{{ isStorePaused ? '休息中' : '已打烊' }}，营业时间 {{ storeInfo.business_hours || '09:00-22:00' }}</text>
 			</view>
 
 		<!-- 3. 点餐Tab -->
@@ -179,7 +179,7 @@
  						<text class="cart-total">共{{ cartCount }}件</text>
  					</view>
  					<view class="clear-btn" @click="clearCart">
- 						<uni-icons type="trash" size="16" color="#999" />
+ 						<uni-icons type="trash" size="16" color="#a6abb5" />
  						<text>清空</text>
  					</view>
  				</view>
@@ -287,7 +287,7 @@
  				isClicking: false,
  				sectionTops: [],
 				showCart: false,
-				cartList: uni.getStorageSync('cartList') || [],
+				cartList: [],
  				defaultLogo: 'https://picsum.photos/100/100?random=10',
  				storeId: null,
  				storeInfo: {},
@@ -317,7 +317,7 @@
 			submitBtnText() {
 				// 门店未营业时
 				if (!this.isBusinessOpen) {
-					return this.storeInfo.status == 0 || this.storeInfo.status == '0' ? '门店已打烊' : '门店休息中'
+					return this.isStorePaused ? '门店休息中' : '门店已打烊'
 				}
 				if (this.cartCount === 0) return '去结算'
 				if (parseFloat(this.cartPrice) < (this.storeInfo.min_order_amount || 30)) {
@@ -325,30 +325,31 @@
 				}
 				return '去结算'
 			},
-			// 门店是否营业中
+			// 门店是否暂停营业（商家主动暂停）
+			isStorePaused() {
+				return Number(this.storeInfo.status) === 4
+			},
+			// 门店是否营业中（可点单）
 			isBusinessOpen() {
-				const status = this.storeInfo.status
-				// 如果有明确的状态字段（支持字符串和数字）
-				if (status === 1 || status === '1') return true
-				if (status === 0 || status === '0' || status === 2 || status === '2') return false
-				// 否则根据营业时间判断
+				// 后端已按 营业中+营业时间 计算好
+				if (typeof this.storeInfo.is_open === 'boolean') return this.storeInfo.is_open
+				// 兼容旧接口：非营业中状态一律视为打烊
+				const status = Number(this.storeInfo.status)
+				if (!isNaN(status) && status !== 3) return false
 				return this.checkBusinessTime()
 			},
 			// 门店状态文本
 			storeStatusText() {
-				const status = this.storeInfo.status
-				if (status === 0 || status === '0') return '已打烊'
-				if (status === 2 || status === '2') return '休息中'
-				if (!this.checkBusinessTime()) return '已打烊'
-				return ''
+				if (this.isBusinessOpen) return ''
+				if (this.isStorePaused) return '休息中'
+				const businessStatus = this.storeInfo.business_status
+				// 优先展示后端状态（如节假日“今日休息”）
+				if (businessStatus && businessStatus !== '营业中') return businessStatus
+				return this.checkBusinessTime() ? '' : '已打烊'
 			},
 			// 门店状态样式类
 			storeStatusClass() {
-				const status = this.storeInfo.status
-				if (status === 0 || status === '0' || status === 2 || status === '2' || !this.checkBusinessTime()) {
-					return 'closed'
-				}
-				return 'open'
+				return this.isBusinessOpen ? 'open' : 'closed'
 			},
  			selectedSpecText() {
  				if (!this.attrGroupList.length) return ''
@@ -364,11 +365,16 @@
  			}
  		},
  
-    mounted(){
-			this.storeId = this.$Route.query.id
+    onLoad(options) {
+			this.storeId = (options && options.id) || this.$Route.query.id
 			if (this.storeId) {
+				// 购物车按门店隔离
+				this.cartList = uni.getStorageSync('cartList_' + this.storeId) || []
 				this.getStoreDetail(this.storeId)
 			}
+		},
+
+    mounted(){
 			this.calcNoticeDuration()
 			
 			// 5秒后自动关闭骨架屏（防止接口异常一直显示）
@@ -380,8 +386,9 @@
 		},
 
 		onShow() {
-			// 同步本地购物车数据
-			this.cartList = uni.getStorageSync('cartList') || []
+			// 同步本地购物车数据（按门店隔离）
+			if (!this.storeId) return
+			this.cartList = uni.getStorageSync('cartList_' + this.storeId) || []
 		},
  
  		onReady() {
@@ -403,39 +410,44 @@
 			// 显示门店休息中提示
 			showClosedToast() {
 				uni.showToast({
-					title: `门店${this.storeInfo.status == 0 || this.storeInfo.status == '0' ? '已打烊' : '休息中'}`,
+					title: `门店${this.isStorePaused ? '休息中' : '已打烊'}`,
 					icon: 'none',
 					duration: 2000
 				});
 			},
 
-			// 检查当前是否在营业时间内
+			// 检查当前是否在营业时间内（支持逗号分隔的多时段）
 			checkBusinessTime() {
-				if (!this.storeInfo.business_hours) return true
+				const raw = this.storeInfo.business_hours
+				if (!raw) return true
 				
 				const now = new Date()
 				const currentHour = now.getHours()
 				const currentMinute = now.getMinutes()
 				const currentTime = currentHour * 60 + currentMinute
 				
-				// 解析营业时间，格式如 "09:00-22:00"
-				const hours = this.storeInfo.business_hours.split('-')
-				if (hours.length !== 2) return true
-				
 				const parseTime = (timeStr) => {
-					const [h, m] = timeStr.split(':').map(Number)
+					const [h, m] = String(timeStr).trim().split(':').map(Number)
+					if (isNaN(h) || isNaN(m)) return NaN
 					return h * 60 + m
 				}
 				
-				const openTime = parseTime(hours[0])
-				const closeTime = parseTime(hours[1])
-				
-				// 处理跨天的情况（如 22:00-02:00）
-				if (closeTime < openTime) {
-					return currentTime >= openTime || currentTime <= closeTime
+				let parsedAny = false
+				for (const segment of String(raw).split(',')) {
+					const parts = segment.trim().split('-')
+					if (parts.length !== 2) continue
+					const openTime = parseTime(parts[0])
+					const closeTime = parseTime(parts[1])
+					if (isNaN(openTime) || isNaN(closeTime)) continue
+					parsedAny = true
+					// 处理跨天的情况（如 22:00-02:00）
+					if (closeTime < openTime) {
+						if (currentTime >= openTime || currentTime <= closeTime) return true
+					} else if (currentTime >= openTime && currentTime <= closeTime) {
+						return true
+					}
 				}
-				
-				return currentTime >= openTime && currentTime <= closeTime
+				return parsedAny ? false : true
 			},
 			
 			calcNoticeDuration() {
@@ -491,7 +503,7 @@
 					this.cartList.splice(lastIndex, 1)
 				}
 				// 同步到本地存储
-				uni.setStorageSync('cartList', this.cartList)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
 			},
  
  			// 打开规格弹窗
@@ -590,7 +602,7 @@
 				}
 				
 				// 同步到本地存储
-				uni.setStorageSync('cartList', this.cartList)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
 				
 				this.closeSpecPopup()
 			},
@@ -614,7 +626,7 @@
 				const item = this.cartList[idx]
 				item.count > 1 ? item.count-- : this.cartList.splice(idx, 1)
 				// 同步到本地存储
-				uni.setStorageSync('cartList', this.cartList)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
 			},
  
 			addCart(goods, spec, specText) {
@@ -635,7 +647,7 @@
 					})
 				}
 				// 同步到本地存储
-				uni.setStorageSync('cartList', this.cartList)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
 			},
  
  			// 跳转到商品详情
@@ -683,7 +695,7 @@
 				}
 				this.cartList[index].count++
 				// 同步到本地存储
-				uni.setStorageSync('cartList', this.cartList)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
 			},
 
 			decreaseCartItem(index) {
@@ -697,7 +709,7 @@
 					this.showCart = false
 				}
 				// 同步到本地存储
-				uni.setStorageSync('cartList', this.cartList)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
 			},
  
 			clearCart() {
@@ -709,7 +721,7 @@
 							this.cartList = []
 							this.showCart = false
 							// 同步到本地存储
-							uni.setStorageSync('cartList', [])
+							uni.setStorageSync('cartList_' + this.storeId, [])
 						}
 					}
 				})
@@ -721,8 +733,8 @@
 					return
 				}
 				if (!this.canSubmit) return
-				uni.setStorageSync('cartList', this.cartList)
-				uni.setStorageSync('storeInfo', this.storeInfo)
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				uni.setStorageSync('storeInfo_' + this.storeId, this.storeInfo)
 				uni.navigateTo({
 					url: `/pages/order/confirm?storeId=${this.storeInfo.id}&total=${this.cartPrice}`
 				})
@@ -751,13 +763,13 @@
  </script>
  
  <style lang="scss" scoped>
- 	$primary: #ff6b35;
+ 	$primary: $app-primary;
  
  	.store-page {
  		height: 100vh;
  		display: flex;
  		flex-direction: column;
- 		background: #f5f5f5;
+ 		background: $app-bg;
  		padding-bottom: calc(100rpx + env(safe-area-inset-bottom));
  	}
  
@@ -765,30 +777,56 @@
  		flex-shrink: 0;
  		background: #fff;
  		.header-bg {
- 			height: 80rpx;
- 			background: linear-gradient(135deg, $primary 0%, #ff8c5a 100%);
+ 			height: 168rpx;
+ 			background: $app-gradient;
+ 			position: relative;
+ 			overflow: hidden;
+ 			&::after {
+ 				content: '';
+ 				position: absolute;
+ 				right: -70rpx;
+ 				top: -90rpx;
+ 				width: 280rpx;
+ 				height: 280rpx;
+ 				border-radius: 50%;
+ 				background: rgba(255, 255, 255, 0.12);
+ 			}
+ 			&::before {
+ 				content: '';
+ 				position: absolute;
+ 				left: -50rpx;
+ 				bottom: -130rpx;
+ 				width: 240rpx;
+ 				height: 240rpx;
+ 				border-radius: 50%;
+ 				background: rgba(255, 255, 255, 0.08);
+ 			}
  		}
  		.store-info {
  			display: flex;
- 			padding: 0 30rpx 20rpx;
- 			margin-top: -40rpx;
+ 			padding: 0 30rpx 24rpx;
+ 			margin-top: -64rpx;
+ 			position: relative;
  			.store-logo {
- 				width: 100rpx;
- 				height: 100rpx;
- 				border-radius: 12rpx;
- 				border: 4rpx solid #fff;
+ 				width: 128rpx;
+ 				height: 128rpx;
+ 				border-radius: 28rpx;
+ 				border: 6rpx solid #fff;
  				background: #fff;
+ 				box-shadow: $app-shadow-card;
  			}
  			.store-meta {
  				flex: 1;
+ 				min-width: 0;
  				margin-left: 20rpx;
+ 				padding-top: 72rpx;
  				display: flex;
  				flex-direction: column;
  				justify-content: center;
 				.store-name {
-					font-size: 32rpx;
-					font-weight: bold;
-					color: #333;
+					font-size: 34rpx;
+					font-weight: 700;
+					color: $app-text;
 					margin-bottom: 10rpx;
 					display: flex;
 					align-items: center;
@@ -796,16 +834,16 @@
 					flex-wrap: wrap;
 					.status-tag {
 						font-size: 20rpx;
-						padding: 4rpx 12rpx;
-						border-radius: 8rpx;
-						font-weight: normal;
+						padding: 4rpx 14rpx;
+						border-radius: 999rpx;
+						font-weight: 500;
 						&.open {
-							background: #e6f7ed;
-							color: #52c41a;
+							background: $app-primary-soft;
+							color: $app-primary;
 						}
 						&.closed {
-							background: #f5f5f5;
-							color: #999;
+							background: $app-bg;
+							color: $app-text-tertiary;
 						}
 					}
 				}
@@ -815,7 +853,7 @@
 					gap: 20rpx;
 					.sales,.time {
 						font-size: 24rpx;
-						color: #666;
+						color: $app-text-secondary;
 					}
 				}
 				.business-time {
@@ -824,17 +862,17 @@
 					margin-top: 8rpx;
 					font-size: 22rpx;
 					.time-label {
-						color: #999;
+						color: $app-text-tertiary;
 					}
 					.time-value {
-						color: #666;
+						color: $app-text-secondary;
 						&.closed {
-							color: #ff4d4f;
+							color: $app-danger;
 							text-decoration: line-through;
 						}
 					}
 					.status-hint {
-						color: #ff4d4f;
+						color: $app-danger;
 					}
 				}
  			}
@@ -844,27 +882,27 @@
  	.tab-bar {
  		display: flex;
  		background: #fff;
- 		border-bottom: 1rpx solid #eee;
+ 		border-bottom: 1rpx solid $app-line;
  		.tab-item {
  			flex: 1;
  			text-align: center;
  			padding: 24rpx 0;
  			font-size: 28rpx;
- 			color: #666;
+ 			color: $app-text-secondary;
  			position: relative;
  			&.active {
- 				color: #333;
- 				font-weight: bold;
+ 				color: $app-text;
+ 				font-weight: 700;
  				&::after {
  					content: '';
  					position: absolute;
  					bottom: 0;
  					left: 50%;
  					transform: translateX(-50%);
- 					width: 40rpx;
- 					height: 4rpx;
- 					background: $primary;
- 					border-radius: 2rpx;
+ 					width: 44rpx;
+ 					height: 6rpx;
+ 					background: $app-gradient;
+ 					border-radius: 6rpx;
  				}
  			}
  		}
@@ -881,16 +919,16 @@
  		flex-shrink: 0;
  		display: flex;
  		align-items: center;
- 		background: #fff8f0;
+ 		background: $app-primary-soft;
  		padding: 16rpx 20rpx;
  		margin: 16rpx;
- 		border-radius: 12rpx;
+ 		border-radius: $app-radius-md;
  		.notice-icon {
- 			padding: 4rpx 12rpx;
- 			background: $primary;
+ 			padding: 4rpx 14rpx;
+ 			background: $app-gradient;
  			color: #fff;
  			font-size: 22rpx;
- 			border-radius: 6rpx;
+ 			border-radius: 8rpx;
  			margin-right: 16rpx;
  			flex-shrink: 0;
  		}
@@ -905,7 +943,7 @@
  				white-space: nowrap;
  				.notice-text {
  					font-size: 26rpx;
- 					color: #ff6b35;
+ 					color: $app-primary-dark;
  					padding-right: 20rpx;
  				}
  			}
@@ -921,27 +959,30 @@
  		display: flex;
  		overflow: hidden;
  		.category-sidebar {
- 			width: 160rpx;
- 			background: #f8f8f8;
+ 			width: 168rpx;
+ 			background: $app-bg;
  			.cat-item {
  				padding: 30rpx 20rpx;
  				font-size: 26rpx;
- 				color: #666;
+ 				color: $app-text-secondary;
  				text-align: center;
  				position: relative;
+ 				transition: all 0.2s;
  				&.active {
  					background: #fff;
- 					color: $primary;
- 					font-weight: bold;
+ 					color: $app-text;
+ 					font-weight: 700;
+ 					border-radius: $app-radius-md 0 0 $app-radius-md;
  					&::before {
  						content: '';
  						position: absolute;
  						left: 0;
  						top: 50%;
  						transform: translateY(-50%);
- 						width: 6rpx;
- 						height: 40rpx;
- 						background: $primary;
+ 						width: 8rpx;
+ 						height: 36rpx;
+ 						background: $app-gradient;
+ 						border-radius: 0 4rpx 4rpx 0;
  					}
  				}
  			}
@@ -949,109 +990,120 @@
  		.goods-list {
  			flex: 1;
  			background: #fff;
+ 			border-radius: $app-radius-md 0 0 0;
  			.cat-section {
- 				padding: 20rpx;
+ 				padding: 24rpx 24rpx 8rpx;
  				.cat-title {
  					font-size: 28rpx;
- 					font-weight: bold;
- 					color: #333;
+ 					font-weight: 700;
+ 					color: $app-text;
  					margin-bottom: 20rpx;
  					padding-left: 16rpx;
- 					border-left: 6rpx solid $primary;
+ 					border-left: 6rpx solid $app-primary;
+ 					border-radius: 3rpx;
  				}
  			}
  			.goods-item {
  				display: flex;
  				margin-bottom: 30rpx;
  				.goods-img {
- 					width: 180rpx;
- 					height: 180rpx;
- 					border-radius: 12rpx;
+ 					width: 176rpx;
+ 					height: 176rpx;
+ 					border-radius: $app-radius-md;
  					flex-shrink: 0;
+ 					background: $app-bg;
  				}
  				.goods-info {
  					flex: 1;
+ 					min-width: 0;
  					margin-left: 20rpx;
  					display: flex;
  					flex-direction: column;
  					justify-content: space-between;
  					.goods-name {
  						font-size: 28rpx;
- 						font-weight: bold;
- 						color: #333;
+ 						font-weight: 700;
+ 						color: $app-text;
  					}
  					.goods-desc {
  						font-size: 24rpx;
- 						color: #999;
+ 						color: $app-text-tertiary;
  					}
  					.goods-sales {
  						font-size: 24rpx;
- 						color: #999;
+ 						color: $app-text-tertiary;
  					}
  					.goods-bottom {
  						display: flex;
  						justify-content: space-between;
  						align-items: center;
  						.price-box {
+ 							display: flex;
+ 							align-items: baseline;
  							.price-symbol {
  								font-size: 24rpx;
- 								color: $primary;
- 							}
+ 								color: $app-primary;
+								font-weight: 600;
+							}
  							.price-value {
- 								font-size: 32rpx;
- 								font-weight: bold;
- 								color: $primary;
- 							}
+ 								font-size: 34rpx;
+ 								font-weight: 700;
+								color: $app-primary;
+							}
  						}
  						.stepper {
  							display: flex;
  							align-items: center;
  							// 选规格按钮
 							.btn-select-spec {
-								padding: 8rpx 20rpx;
-								background: #ff6b35;
+								padding: 10rpx 24rpx;
+								background: $app-gradient;
 								color: #fff;
 								font-size: 24rpx;
-								font-weight: bold;
-								border-radius: 8rpx;
+								font-weight: 600;
+								border-radius: 999rpx;
 								min-width: 80rpx;
 								text-align: center;
+								box-shadow: 0 6rpx 14rpx rgba(255, 93, 58, 0.24);
 								
 								&.disabled {
-									background: #ccc;
+									background: #d9dce1;
+									box-shadow: none;
 									pointer-events: none;
 								}
 							}
  							.btn-minus {
  								width: 44rpx;
  								height: 44rpx;
- 								border: 2rpx solid #e0e0e0;
+ 								border: 2rpx solid $app-line;
  								border-radius: 50%;
  								display: flex;
  								align-items: center;
  								justify-content: center;
  								.minus-icon {
  									font-size: 28rpx;
- 									color: #666;
+ 									color: $app-text-secondary;
  								}
  							}
  							.stepper-num {
  								min-width: 50rpx;
  								text-align: center;
  								font-size: 28rpx;
- 								font-weight: bold;
- 							}
+ 								font-weight: 700;
+							}
 							.btn-plus {
 								width: 44rpx;
 								height: 44rpx;
-								background: $primary;
+								background: $app-gradient;
 								border-radius: 50%;
 								display: flex;
 								align-items: center;
 								justify-content: center;
+								box-shadow: 0 6rpx 14rpx rgba(255, 93, 58, 0.24);
 								
 								&.disabled {
-									background: #ccc;
+									background: #d9dce1;
+									box-shadow: none;
 								}
 								
 								.plus-icon {
@@ -1069,21 +1121,22 @@
  
  	/* 商家页面 */
  	.merchant-content {
- 		padding: 20rpx;
+ 		padding: 24rpx;
  		overflow-y: auto;
- 		background: #f5f5f5;
+ 		background: $app-bg;
  		.merchant-card {
  			background: #fff;
- 			border-radius: 16rpx;
+ 			border-radius: $app-radius-lg;
  			padding: 30rpx;
  			margin-bottom: 20rpx;
+ 			box-shadow: $app-shadow-card;
  			.merchant-title {
  				font-size: 30rpx;
- 				font-weight: bold;
- 				color: #333;
+ 				font-weight: 700;
+ 				color: $app-text;
  				margin-bottom: 24rpx;
  				padding-bottom: 16rpx;
- 				border-bottom: 1rpx solid #f3f3f3;
+ 				border-bottom: 1rpx solid $app-line;
  			}
  			.info-row {
  				display: flex;
@@ -1091,14 +1144,14 @@
  				font-size: 26rpx;
  				.label {
  					width: 150rpx;
- 					color: #999;
+ 					color: $app-text-tertiary;
  					flex-shrink: 0;
  				}
  				.value {
  					flex: 1;
- 					color: #333;
+ 					color: $app-text;
  					&.phone {
- 						color: $primary;
+ 						color: $app-primary;
  					}
  				}
  			}
@@ -1116,13 +1169,13 @@
 		align-items: center;
 		justify-content: center;
 		padding: 16rpx 30rpx;
-		background: #fff7f0;
-		border-bottom: 1rpx solid #ffe4d1;
+		background: $app-primary-soft;
+		border-bottom: 1rpx solid #ffe0d3;
 		
 		.notice-text {
 			margin-left: 12rpx;
 			font-size: 26rpx;
-			color: #ff6000;
+			color: $app-primary-dark;
 		}
 	}
 
@@ -1139,7 +1192,7 @@
 		bottom: 0;
 		height: 100rpx;
  		background: #fff;
- 		border-top: 1rpx solid #e5e5e5;
+ 		box-shadow: $app-shadow-float;
  		display: flex;
  		align-items: center;
  		padding: 0 24rpx;
@@ -1162,9 +1215,9 @@
  			right: 0;
  			bottom: 100rpx;
  			background: #fff;
- 			border-radius: 20rpx 20rpx 0 0;
+ 			border-radius: 28rpx 28rpx 0 0;
  			max-height: 60vh;
- 			box-shadow: 0 -4rpx 20rpx rgba(0,0,0,0.1);
+ 			box-shadow: 0 -8rpx 30rpx rgba(23, 24, 28, 0.1);
  			animation: slideUpCart 0.3s ease-out;
  			
  			.cart-header {
@@ -1172,7 +1225,7 @@
  				justify-content: space-between;
  				align-items: center;
  				padding: 30rpx;
- 				border-bottom: 1rpx solid #eee;
+ 				border-bottom: 1rpx solid $app-line;
  				
  				.cart-header-left {
  					display: flex;
@@ -1181,13 +1234,13 @@
  					
  					.header-title {
  						font-size: 30rpx;
- 						font-weight: bold;
- 						color: #333;
+ 						font-weight: 700;
+ 						color: $app-text;
  					}
  					
  					.cart-total {
  						font-size: 24rpx;
- 						color: #999;
+ 						color: $app-text-tertiary;
  					}
  				}
  				
@@ -1196,7 +1249,7 @@
  					align-items: center;
  					gap: 8rpx;
  					font-size: 24rpx;
- 					color: #999;
+ 					color: $app-text-tertiary;
  				}
  			}
  			
@@ -1208,12 +1261,12 @@
  					display: flex;
  					align-items: center;
  					padding: 24rpx 0;
- 					border-bottom: 1rpx solid #f5f5f5;
+ 					border-bottom: 1rpx solid $app-line;
  					
  					.item-img {
  						width: 100rpx;
  						height: 100rpx;
- 						border-radius: 8rpx;
+ 						border-radius: $app-radius-sm;
  						margin-right: 20rpx;
  					}
  					
@@ -1225,19 +1278,19 @@
  						
  						.item-name {
  							font-size: 28rpx;
- 							color: #333;
- 							font-weight: bold;
+ 							color: $app-text;
+ 							font-weight: 700;
  						}
  						
  						.item-spec {
  							font-size: 24rpx;
- 							color: #999;
+ 							color: $app-text-tertiary;
  						}
  						
  						.item-price {
  							font-size: 28rpx;
- 							color: $primary;
- 							font-weight: bold;
+ 							color: $app-primary;
+ 							font-weight: 700;
  						}
  					}
  					
@@ -1257,20 +1310,21 @@
  						}
  						
  						.btn-minus {
- 							border: 2rpx solid #e0e0e0;
- 							color: #666;
+ 							border: 2rpx solid $app-line;
+ 							color: $app-text-secondary;
  						}
  						
  						.btn-plus {
- 							background: $primary;
+ 							background: $app-gradient;
  							color: #fff;
+ 							box-shadow: 0 6rpx 14rpx rgba(255, 93, 58, 0.24);
  						}
  						
  						.stepper-num {
  							min-width: 40rpx;
  							text-align: center;
  							font-size: 28rpx;
- 							font-weight: bold;
+ 							font-weight: 700;
  						}
  					}
  				}
@@ -1309,13 +1363,14 @@
  				right: -8rpx;
  				min-width: 36rpx;
  				height: 36rpx;
- 				background: #ff4d4f;
+ 				background: $app-danger;
  				color: #fff;
  				font-size: 22rpx;
  				border-radius: 18rpx;
  				display: flex;
  				align-items: center;
  				justify-content: center;
+ 				padding: 0 6rpx;
  			}
  		}
  		
@@ -1329,25 +1384,25 @@
 				
 				.delivery-fee {
 					font-size: 24rpx;
-					color: #999;
+					color: $app-text-tertiary;
 				}
 				
 				.empty-tip {
 					font-size: 28rpx;
-					color: #999;
+					color: $app-text-tertiary;
 					
 					&.disabled {
-						color: #ccc;
+						color: $app-text-tertiary;
 					}
 				}
 				
 				.total {
 					font-size: 40rpx;
-					font-weight: bold;
-					color: #333;
+					font-weight: 700;
+					color: $app-text;
 					
 					&.disabled {
-						color: #ccc;
+						color: $app-text-tertiary;
 					}
 				}
 			}
@@ -1355,27 +1410,30 @@
 		
 		.submit-btn {
  			min-width: 180rpx;
- 			height: 72rpx;
- 			background: $primary;
+ 			height: 76rpx;
+ 			background: $app-gradient-btn;
  			color: #fff;
  			font-size: 28rpx;
- 			font-weight: bold;
- 			border-radius: 10rpx;
+ 			font-weight: 700;
+ 			border-radius: 999rpx;
  			border: none;
+ 			box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
  			
 		&.disabled {
-			background: #ccc;
+			background: #d9dce1;
+			box-shadow: none;
 		}
 		
 		&.store-closed-btn {
-			background: #999 !important;
+			background: #d9dce1 !important;
 			color: #fff !important;
+			box-shadow: none;
 		}
 	}
 		
 		// 门店关闭时底部栏变灰
 		&.store-closed {
-			background: #f5f5f5;
+			background: #fafbfc;
 			
 			.cart-icon {
 				.cart-img {
@@ -1409,7 +1467,7 @@
  		.spec-content {
  			position: relative;
  			background: #fff;
- 			border-radius: 24rpx 24rpx 0 0;
+ 			border-radius: 32rpx 32rpx 0 0;
  			max-height: 85vh;
  			margin-bottom: 0;
  			display: flex;
@@ -1426,7 +1484,7 @@
  				.good-img {
  					width: 140rpx;
  					height: 140rpx;
- 					border-radius: 12rpx;
+ 					border-radius: $app-radius-md;
  					margin-right: 20rpx;
  					flex-shrink: 0;
  				}
@@ -1439,16 +1497,16 @@
  					
  					.good-name {
  						font-size: 30rpx;
- 						font-weight: bold;
- 						color: #333;
+ 						font-weight: 700;
+ 						color: $app-text;
  						margin-bottom: 12rpx;
  						line-height: 1.4;
  					}
  					
  					.good-price {
  						font-size: 36rpx;
- 						color: #ff4d4f;
- 						font-weight: bold;
+ 						color: $app-primary;
+ 						font-weight: 700;
  						margin-bottom: 12rpx;
  					}
  					
@@ -1456,12 +1514,12 @@
  						display: flex;
  						font-size: 24rpx;
  						.selected-label {
- 							color: #999;
+ 							color: $app-text-tertiary;
  							flex-shrink: 0;
  						}
  						
  						.selected-text {
- 							color: #333;
+ 							color: $app-text-secondary;
  							flex: 1;
  							margin-left: 8rpx;
  						}
@@ -1478,7 +1536,7 @@
  					align-items: center;
  					justify-content: center;
  					font-size: 40rpx;
- 					color: #999;
+ 					color: $app-text-tertiary;
  					z-index: 10;
  				}
  			}
@@ -1494,8 +1552,8 @@
  					
  					.attr-title {
  						font-size: 28rpx;
- 						font-weight: bold;
- 						color: #333;
+ 						font-weight: 700;
+ 						color: $app-text;
  						margin-bottom: 20rpx;
  					}
  					
@@ -1506,16 +1564,17 @@
  						
  						.option-item {
  							padding: 16rpx 32rpx;
- 							background: #f5f5f5;
- 							border-radius: 8rpx;
+ 							background: $app-bg;
+ 							border-radius: $app-radius-sm;
  							font-size: 26rpx;
- 							color: #333;
+ 							color: $app-text-secondary;
  							border: 2rpx solid transparent;
  							
  							&.active {
- 								background: #fff0f0;
- 								color: #ff4d4f;
- 								border-color: #ff4d4f;
+ 								background: $app-primary-soft;
+ 								color: $app-primary;
+ 								border-color: $app-primary;
+ 								font-weight: 600;
  							}
  						}
  					}
@@ -1526,20 +1585,21 @@
  				flex-shrink: 0;
  				padding: 20rpx 30rpx;
  				padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
- 				border-top: 1rpx solid #eee;
+ 				border-top: 1rpx solid $app-line;
  				
  				.confirm-btn {
  					width: 100%;
  					height: 88rpx;
- 					background: linear-gradient(135deg, #ff6b35 0%, #ff4d4f 100%);
+ 					background: $app-gradient-btn;
  					color: #fff;
  					font-size: 30rpx;
- 					font-weight: bold;
- 					border-radius: 44rpx;
+ 					font-weight: 700;
+ 					border-radius: 999rpx;
  					border: none;
  					display: flex;
  					align-items: center;
  					justify-content: center;
+ 					box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
  				}
  			}
  		}
