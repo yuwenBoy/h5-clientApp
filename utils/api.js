@@ -4,6 +4,7 @@ const index = {
 	test:'/auth/test',
 	storeList:'/client/home/storeList', // 门店列表接口
 	storeDetail:'/client/home/storeDetail', // 门店详情
+	categoryList:'/client/home/categoryList', // 门店经营范围分类（二级分类）
 }
 
 // 商品相关接口

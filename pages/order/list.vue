@@ -163,7 +163,7 @@ const OrderStatusText = {
   [OrderStatus.PEISONGZHONG]: '配送中',
   [OrderStatus.YIWANCHENG]: '已完成',
   [OrderStatus.CANCELED_MANUAL]: '已取消',
-  [OrderStatus.CANCELED_TIMEOUT]: '已超时',
+  [OrderStatus.CANCELED_TIMEOUT]: '已取消',
   [OrderStatus.REFUND_ALL_PART]: '已退款'
 }
 
@@ -351,17 +351,19 @@ export default {
         const tabItem = this.tabList[this.activeTab]
         let status = tabItem.status
         
-        // 处理特殊状态
-        if (status === 'pendingShip' || status === 'pendingReceipt' || status === 'closed') {
-          status = null  // 后端需要特殊处理，暂时获取全部
-        }
-        
         const params = {
           page: this.page,
           pageSize: this.pageSize
         }
-        
-        if (status !== null) {
+
+        // 处理特殊状态：转为状态数组由后端过滤，保证分页正确
+        if (status === 'pendingShip') {
+          params.statusList = [1, 2]
+        } else if (status === 'pendingReceipt') {
+          params.statusList = [3, 4]
+        } else if (status === 'closed') {
+          params.statusList = [6, 7, 8]
+        } else if (status !== null) {
           params.status = status
         }
         
@@ -873,6 +875,19 @@ $primary: $app-primary;
       font-size: 26rpx;
       color: $app-primary;
       font-weight: 600;
+
+      &.wait-pay {
+        color: $app-danger;
+      }
+
+      &.canceled,
+      &.refunded {
+        color: $app-text-tertiary;
+      }
+
+      &.finished {
+        color: $app-success;
+      }
     }
   }
 

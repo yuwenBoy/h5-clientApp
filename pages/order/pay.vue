@@ -36,9 +36,10 @@ export default {
     };
   },
   onLoad(options) {
-    this.orderId = options.id;
-    this.orderNo = options.orderNo;
-    this.total = options.total;
+    // 兼容 id / orderId 两种参数名
+    this.orderId = options.id || options.orderId;
+    this.orderNo = options.orderNo || "";
+    this.total = options.total || "0.00";
     this.platform = uni.getSystemInfoSync().uniPlatform;
   },
   methods: {
@@ -47,6 +48,13 @@ export default {
         orderId: this.orderId,
         payType: this.payType,
       });
+
+      // 统一支付失败时给出提示（模拟支付成功时走下方流程）
+      const isSuccess = res.code === 0 || res.code === 200 || res.success === true;
+      if (!isSuccess) {
+        uni.showToast({ title: (res && res.message) || "支付失败", icon: "none" });
+        return;
+      }
 
       // const params = res.data.payParams;
 

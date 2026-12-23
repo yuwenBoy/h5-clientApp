@@ -385,7 +385,7 @@
 				const expireTime = this.$utils.calculateExpireTime(
 					this.order.expireTime,
 					this.order.createTime,
-					30
+					15
 				)
 				return expireTime - Date.now()
 			},
@@ -456,7 +456,7 @@
 					[OrderStatus.PEISONGZHONG]: '配送中',
 					[OrderStatus.YIWANCHENG]: '已完成',
 					[OrderStatus.CANCELED_MANUAL]: '已取消',
-					[OrderStatus.CANCELED_TIMEOUT]: '超时关闭',
+					[OrderStatus.CANCELED_TIMEOUT]: '已取消',
 					[OrderStatus.REFUND_ALL_PART]: '已退款'
 				}
 				return statusMap[status] || '未知状态'
@@ -470,8 +470,8 @@
 					[OrderStatus.DAIPEISONG]: '商品已备好，等待配送',
 					[OrderStatus.PEISONGZHONG]: '骑手正在配送中',
 					[OrderStatus.YIWANCHENG]: '',
-					[OrderStatus.CANCELED_MANUAL]: '订单已取消',
-					[OrderStatus.CANCELED_TIMEOUT]: '订单超时关闭',
+				[OrderStatus.CANCELED_MANUAL]: '订单已取消',
+				[OrderStatus.CANCELED_TIMEOUT]: '订单已取消',
 					[OrderStatus.REFUND_ALL_PART]: '订单已退款'
 				}
 				return descMap[status] || ''
@@ -743,7 +743,7 @@
 
 			toPay() {
 				uni.navigateTo({
-					url: `/pages/order/pay?orderId=${this.orderId}&total=${this.order.finalTotal}`
+					url: `/pages/order/pay?id=${this.orderId}&orderNo=${this.order.orderNo || ''}&total=${this.order.finalTotal}`
 				})
 			},
 

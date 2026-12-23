@@ -2,11 +2,12 @@
 <template>
   <view class="confirm-page">
     <!-- 1. 地址栏 -->
-    <view class="address-section" @click="selectAddress">
+    <view class="address-section" @click="openAddressPopup">
       <view class="address-bg"></view>
+      <view class="address-bg address-bg--small"></view>
       <view class="address-content" v-if="defaultAddress">
         <view class="address-top">
-          <text class="address-tag">家</text>
+          <text class="address-tag">送</text>
           <text class="address-detail">{{ defaultAddress.detail }}</text>
         </view>
         <view class="address-bottom">
@@ -15,23 +16,25 @@
         </view>
       </view>
       <view class="address-empty" v-else>
-        <text class="add-icon">+</text>
+        <view class="add-icon"><uni-icons type="plus" size="18" color="#fff" /></view>
         <text class="add-text">添加收货地址</text>
       </view>
-      <uni-icons type="right" size="14" color="#ffffff" class="arrow" />
+      <view class="address-switch">
+        <text>切换</text>
+        <uni-icons type="arrowright" size="12" color="#fff" />
+      </view>
     </view>
 
     <!-- 2. 送达时间 -->
     <view class="time-section" @click="selectTime">
       <view class="time-left">
+        <view class="time-badge"><uni-icons type="navigate-filled" size="15" color="#ff5d3a" /></view>
         <text class="label">送达时间</text>
-        <text class="value" :class="{ fast: selectedTime.isFast }">
-          {{ selectedTime.text }}
-        </text>
+        <text class="value" :class="{ fast: selectedTime.isFast }">{{ selectedTime.text }}</text>
       </view>
       <view class="time-right">
         <text class="sub-text">{{ selectedTime.subText }}</text>
-        <uni-icons type="right" size="14" color="#a6abb5" />
+        <uni-icons type="arrowright" size="13" color="#a6abb5" />
       </view>
     </view>
 
@@ -40,8 +43,9 @@
       <view class="store-header">
         <image class="store-icon" :src="(storeInfo.logo ? $utils.processImageUrl(storeInfo.logo) : defaultStoreLogo)" />
         <text class="store-name">{{ storeInfo.name || '未获取到门店信息' }}</text>
+        <uni-icons type="arrowright" size="13" color="#a6abb5" />
       </view>
-      
+
       <view class="goods-list">
         <view class="goods-item" v-for="(item, index) in cartList" :key="index">
           <image class="goods-img" :src="(item.img ? $utils.processImageUrl(item.img) : defaultGoodsImg)" mode="aspectFill" />
@@ -49,7 +53,7 @@
             <text class="goods-name">{{ item.name }}</text>
             <text class="goods-sku" v-if="item.specName">{{ item.specName }}</text>
             <view class="goods-bottom">
-              <text class="goods-price">¥{{ item.price }}</text>
+              <text class="goods-price"><text class="yuan">¥</text>{{ item.price }}</text>
               <text class="goods-count">x{{ item.count }}</text>
             </view>
           </view>
@@ -78,9 +82,9 @@
         </view>
       </view>
 
-      <view class="total-row">
-        <text class="total-label">合计</text>
-        <text class="total-price">¥{{ finalTotal }}</text>
+      <view class="saved-row" v-if="discount > 0 || couponDiscount > 0">
+        <text class="saved-tag">已优惠</text>
+        <text class="saved-price">¥{{ (discount + couponDiscount).toFixed(2) }}</text>
       </view>
     </view>
 
@@ -91,7 +95,7 @@
         <text class="remark-text" :class="{ empty: !remark }">
           {{ remark || '口味、偏好等要求' }}
         </text>
-        <uni-icons type="right" size="14" color="#a6abb5" />
+        <uni-icons type="arrowright" size="13" color="#a6abb5" />
       </view>
     </view>
 
@@ -99,26 +103,26 @@
     <view class="pay-section">
       <view class="pay-title">支付方式</view>
       <view class="pay-options">
-        <view 
-          class="pay-item" 
+        <view
+          class="pay-item"
           :class="{ active: payMethod === 'wechat' }"
           @click="payMethod = 'wechat'"
         >
-          <image class="pay-icon" src="/static/img/wechat-pay.png" />
+          <view class="pay-icon pay-icon--wechat">微</view>
           <text class="pay-name">微信支付</text>
-          <view class="pay-check">
-            <view class="check-circle" v-if="payMethod === 'wechat'"></view>
+          <view class="pay-check" :class="{ checked: payMethod === 'wechat' }">
+            <uni-icons v-if="payMethod === 'wechat'" type="checkmarkempty" size="14" color="#fff" />
           </view>
         </view>
-        <view 
-          class="pay-item" 
+        <view
+          class="pay-item"
           :class="{ active: payMethod === 'alipay' }"
           @click="payMethod = 'alipay'"
         >
-          <image class="pay-icon" src="/static/img/alipay.png" />
+          <view class="pay-icon pay-icon--alipay">支</view>
           <text class="pay-name">支付宝</text>
-          <view class="pay-check">
-            <view class="check-circle" v-if="payMethod === 'alipay'"></view>
+          <view class="pay-check" :class="{ checked: payMethod === 'alipay' }">
+            <uni-icons v-if="payMethod === 'alipay'" type="checkmarkempty" size="14" color="#fff" />
           </view>
         </view>
       </view>
@@ -127,45 +131,74 @@
     <!-- 底部占位 -->
     <view class="bottom-placeholder"></view>
 
-    <!-- 6. 底部固定栏 -->
+    <!-- 6. 底部固定栏：立即支付 + 价格 -->
     <view class="submit-bar">
-      <view class="submit-content">
-        <view class="price-wrap">
-          <view class="price-row">
-            <text class="total-label">合计</text>
-            <text class="price-symbol">¥</text>
-            <text class="price-value">{{ finalTotal }}</text>
+      <button
+        class="submit-btn"
+        :class="{ disabled: !canSubmit }"
+        :disabled="!canSubmit"
+        @click="submitOrder"
+      >
+        <block v-if="canSubmit">
+          <text class="btn-text">立即支付</text>
+          <text class="btn-price"><text class="btn-symbol">¥</text>{{ finalTotal }}</text>
+        </block>
+        <text v-else class="btn-text">{{ submitBtnText }}</text>
+      </button>
+    </view>
+
+    <!-- 收货地址底部弹窗 -->
+    <uni-popup ref="addressPopup" type="bottom">
+      <view class="address-popup">
+        <view class="popup-header">
+          <text class="popup-title">选择收货地址</text>
+          <uni-icons type="closeempty" size="20" color="#a6abb5" @click="$refs.addressPopup.close()" />
+        </view>
+        <scroll-view scroll-y class="address-popup-list">
+          <view
+            class="popup-address-item"
+            v-for="item in addressList"
+            :key="item.id"
+            :class="{ active: defaultAddress && String(defaultAddress.id) === String(item.id) }"
+            @click="chooseAddress(item)"
+          >
+            <view class="item-main">
+              <view class="item-detail">{{ formatFullAddress(item) }}</view>
+              <view class="item-user">
+                <text class="item-name">{{ item.receiver }}</text>
+                <text class="item-phone">{{ item.phone }}</text>
+                <text class="item-default" v-if="item.isDefault">默认</text>
+              </view>
+            </view>
+            <uni-icons
+              v-if="defaultAddress && String(defaultAddress.id) === String(item.id)"
+              type="checkmarkempty"
+              size="20"
+              color="#ff5d3a"
+            />
           </view>
-          <view class="discount-row" v-if="discount > 0 || couponDiscount > 0">
-            <text class="discount-text">已优惠¥{{ (discount + couponDiscount).toFixed(2) }}</text>
-            <text class="count-text">共{{ cartCount }}件</text>
-          </view>
-          <view class="count-row" v-else>
-            <text class="count-text">共{{ cartCount }}件</text>
+          <view class="popup-empty" v-if="!addressList.length">暂无收货地址，请先新增</view>
+        </scroll-view>
+        <view class="popup-footer">
+          <view class="popup-add-btn" @click="goAddAddress">
+            <uni-icons type="plus-filled" size="18" color="#ff5d3a" />
+            <text>新增收货地址</text>
           </view>
         </view>
-        <button 
-          class="submit-btn" 
-          :class="{ disabled: !canSubmit }"
-          :disabled="!canSubmit"
-          @click="submitOrder"
-        >
-          {{ submitBtnText }}
-        </button>
       </view>
-    </view>
+    </uni-popup>
 
     <!-- 送达时间弹窗 -->
     <uni-popup ref="timePopup" type="bottom">
       <view class="time-popup">
         <view class="popup-header">
-          <text>选择送达时间</text>
-          <uni-icons type="closeempty" size="18" color="#a6abb5" @click="$refs.timePopup.close()" />
+          <text class="popup-title">选择送达时间</text>
+          <uni-icons type="closeempty" size="20" color="#a6abb5" @click="$refs.timePopup.close()" />
         </view>
         <view class="time-list">
-          <view 
-            class="time-item" 
-            v-for="(time, index) in timeOptions" 
+          <view
+            class="time-item"
+            v-for="(time, index) in timeOptions"
             :key="index"
             :class="{ active: selectedTime.value === time.value }"
             @click="selectTimeOption(time)"
@@ -182,9 +215,9 @@
     <uni-popup ref="remarkPopup" type="center">
       <view class="remark-popup">
         <view class="popup-title">订单备注</view>
-        <textarea 
-          class="remark-input" 
-          v-model="tempRemark" 
+        <textarea
+          class="remark-input"
+          v-model="tempRemark"
           placeholder="请输入口味、偏好等要求"
           maxlength="100"
         />
@@ -197,10 +230,13 @@
   </view>
 </template>
  <script>
+import { formatFullAddress } from '@/utils/address.js';
+
 export default {
    data() {
      return {
-       defaultAddress: null, // 不写死，从接口取
+       defaultAddress: null, // 从接口取
+       addressList: [], // 地址弹窗列表
        selectedTime: {
          value: 'fast',
          text: '尽快送达',
@@ -225,7 +261,7 @@ export default {
        tempRemark: '',
        payMethod: 'wechat',
        defaultStoreLogo: '/static/logo.png',
-       defaultGoodsImg: '/static/goods.png'
+       defaultGoodsImg: '/static/logo.png'
      }
    },
    computed: {
@@ -251,18 +287,24 @@ export default {
        if (parseFloat(this.goodsTotal) < this.minOrderAmount) {
          return `差¥${(this.minOrderAmount - parseFloat(this.goodsTotal)).toFixed(2)}起送`
        }
-       return '提交订单'
+       return '立即支付'
      }
    },
    onLoad(options) {
      this.storeId = this.resolveStoreId(options)
      this.checkLogin()
      this.getDefaultAddress()
+     this.loadAddressList()
      this.getCartData()
      this.getStoreData()
      this.refreshStoreInfo()
    },
+   onShow() {
+     // 从新增/编辑地址页返回时刷新弹窗中的地址列表
+     if (this.addressList !== null) this.loadAddressList()
+   },
    methods: {
+     formatFullAddress,
      // 兼容 ?storeId= 与 ?params= 两种入参
      resolveStoreId(options) {
        if (options && options.storeId) return options.storeId
@@ -289,13 +331,38 @@ export default {
          })
        }
      },
- 
+
      // 获取默认地址（真实接口）
      async getDefaultAddress() {
-       const { result } = await this.$request.get(this.$apis.user.defaultAddress)
-       this.defaultAddress = result
+       try {
+         const { result } = await this.$request.get(this.$apis.user.defaultAddress)
+         this.defaultAddress = result || null
+       } catch (e) {
+         // 没有默认地址时回退到地址列表首条
+         await this.loadAddressList()
+         if (this.addressList.length) {
+           const first = this.addressList[0]
+           this.defaultAddress = {
+             id: first.id,
+             name: first.receiver,
+             phone: first.phone,
+             detail: formatFullAddress(first),
+             isDefault: !!first.isDefault
+           }
+         }
+       }
      },
- 
+
+     // 加载收货地址列表（用于底部弹窗选择）
+     async loadAddressList() {
+       try {
+         const res = await this.$request.post(this.$apis.user.getAddressList)
+         this.addressList = (res && res.success && Array.isArray(res.result)) ? res.result : []
+       } catch (e) {
+         this.addressList = []
+       }
+     },
+
     // 从缓存取购物车（按门店隔离）
     getCartData() {
       const key = this.storeId ? `cartList_${this.storeId}` : 'cartList'
@@ -324,9 +391,27 @@ export default {
         }
       } catch (e) {}
     },
- 
-     selectAddress() {
-       uni.navigateTo({ url: '/pages/address/list?select=true' })
+
+     // 打开底部地址选择弹窗
+     openAddressPopup() {
+       this.loadAddressList()
+       this.$refs.addressPopup.open()
+     },
+     // 选中地址弹窗中的某条地址
+     chooseAddress(item) {
+       this.defaultAddress = {
+         id: item.id,
+         name: item.receiver,
+         phone: item.phone,
+         detail: formatFullAddress(item),
+         isDefault: !!item.isDefault
+       }
+       this.$refs.addressPopup.close()
+     },
+     // 新增收货地址
+     goAddAddress() {
+       this.$refs.addressPopup.close()
+       uni.navigateTo({ url: '/pages/user/address/edit' })
      },
      selectTime() {
        this.$refs.timePopup.open()
@@ -343,7 +428,7 @@ export default {
        this.remark = this.tempRemark
        this.$refs.remarkPopup.close()
      },
- 
+
      // 提交订单（最终版）
      async submitOrder() {
        // 提交前复核门店营业状态
@@ -356,7 +441,7 @@ export default {
          return
        }
        if (!this.canSubmit) return
- 
+
        const orderData = {
          addressId: this.defaultAddress.id,
          addressName: this.defaultAddress.name,
@@ -382,7 +467,7 @@ export default {
          couponDiscount: this.couponDiscount,
          finalTotal: this.finalTotal
        }
- 
+
       let res
       try {
         res = await this.$request.post(this.$apis.order.create, orderData)
@@ -392,15 +477,42 @@ export default {
         uni.showToast({ title: message, icon: 'none' })
         return
       }
-      
+
       // 兼容多种返回格式
       const isSuccess = res.code === 0 || res.code === 200 || res.success === true
       if (isSuccess) {
-        uni.showToast({ title: '订单创建成功' })
         uni.removeStorageSync(this.storeId ? `cartList_${this.storeId}` : 'cartList')
-        setTimeout(() => {
-          uni.redirectTo({ url: `/pages/order/list` })
-        }, 1500)
+        // 提取订单信息
+        const order = res.result || res.data || res
+        const orderId = order && order.id
+        const orderNo = (order && order.orderNo) || ''
+        const total = (order && order.finalTotal != null) ? order.finalTotal : this.finalTotal
+        if (orderId) {
+          // 模拟支付：下单成功后直接完成支付
+          let payRes = null
+          try {
+            payRes = await this.$request.post(this.$apis.pay.unified, {
+              orderId,
+              payType: this.payMethod
+            })
+          } catch (err) {
+            payRes = null
+          }
+          const payOk = payRes && (payRes.code === 0 || payRes.code === 200 || payRes.success === true)
+          if (payOk) {
+            uni.showToast({ title: '支付成功' })
+            setTimeout(() => uni.redirectTo({ url: '/pages/order/list' }), 1500)
+          } else {
+            // 支付未完成：进入支付页继续支付
+            uni.showToast({ title: '订单已创建，请完成支付', icon: 'none' })
+            setTimeout(() => {
+              uni.redirectTo({ url: `/pages/order/pay?id=${orderId}&orderNo=${orderNo}&total=${total}` })
+            }, 1500)
+          }
+          return
+        }
+        uni.showToast({ title: '订单创建成功' })
+        setTimeout(() => uni.redirectTo({ url: '/pages/order/list' }), 1500)
       } else {
         uni.showToast({ title: res.message || '创建失败', icon: 'none' })
       }
@@ -415,102 +527,119 @@ $primary: $app-primary;
 .confirm-page {
   min-height: 100vh;
   background: $app-bg;
-  padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(130rpx + env(safe-area-inset-bottom));
 }
 
 // 1. 地址栏
 .address-section {
   position: relative;
   background: $app-gradient;
-  border-radius: 0 0 32rpx 32rpx;
-  padding: 34rpx 30rpx 40rpx;
-  margin-bottom: 20rpx;
+  border-radius: 0;
+  padding: 40rpx 32rpx 44rpx;
+  margin-bottom: 16rpx;
   overflow: hidden;
-  box-shadow: 0 10rpx 24rpx rgba(255, 93, 58, 0.18);
-  
+
   .address-bg {
     position: absolute;
-    top: -120rpx;
-    right: -80rpx;
-    left: auto;
-    width: 300rpx;
-    height: 300rpx;
+    top: -140rpx;
+    right: -90rpx;
+    width: 340rpx;
+    height: 340rpx;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
-    background-image: none;
+    background: rgba(255, 255, 255, 0.1);
+
+    &--small {
+      top: auto;
+      right: 120rpx;
+      bottom: -150rpx;
+      width: 220rpx;
+      height: 220rpx;
+      background: rgba(255, 255, 255, 0.07);
+    }
   }
-  
+
   .address-content {
     position: relative;
+
     .address-top {
       display: flex;
-      align-items: center;
-      margin-bottom: 16rpx;
-      
+      align-items: flex-start;
+      margin-bottom: 18rpx;
+
       .address-tag {
-        padding: 4rpx 14rpx;
-        background: rgba(255, 255, 255, 0.24);
-        color: #fff;
-        font-size: 22rpx;
-        font-weight: 600;
-        border-radius: 999rpx;
-        margin-right: 16rpx;
+        padding: 4rpx 12rpx;
+        background: rgba(255, 255, 255, 0.96);
+        color: $app-primary;
+        font-size: 20rpx;
+        font-weight: 700;
+        border-radius: 8rpx;
+        margin-right: 14rpx;
+        margin-top: 4rpx;
         flex-shrink: 0;
       }
-      
+
       .address-detail {
         flex: 1;
-        font-size: 34rpx;
+        font-size: 32rpx;
         font-weight: 700;
         color: #fff;
-        line-height: 1.4;
-        padding-right: 40rpx;
+        line-height: 1.45;
       }
     }
-    
+
     .address-bottom {
-      padding-left: 0;
-      
+      display: flex;
+      align-items: center;
+      padding-right: 100rpx;
+
       .name, .phone {
-        font-size: 26rpx;
-        color: rgba(255, 255, 255, 0.88);
+        font-size: 25rpx;
+        color: rgba(255, 255, 255, 0.9);
         margin-right: 20rpx;
       }
     }
   }
-  
+
   .address-empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 30rpx 0;
+    padding: 34rpx 0;
     position: relative;
-    
+
     .add-icon {
       width: 48rpx;
       height: 48rpx;
       background: rgba(255, 255, 255, 0.24);
-      color: #fff;
-      font-size: 32rpx;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       margin-right: 16rpx;
     }
-    
+
     .add-text {
       font-size: 30rpx;
       font-weight: 600;
       color: #fff;
     }
   }
-  
-  .arrow {
+
+  .address-switch {
     position: absolute;
-    right: 30rpx;
-    top: 50%;
-    transform: translateY(-50%);
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    font-size: 22rpx;
+    color: rgba(255, 255, 255, 0.95);
+    padding: 12rpx 24rpx;
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 0;
+
+    text {
+      margin-right: 2rpx;
+    }
   }
 }
 
@@ -520,41 +649,51 @@ $primary: $app-primary;
   justify-content: space-between;
   align-items: center;
   background: #fff;
-  border-radius: $app-radius-lg;
-  padding: 30rpx;
-  margin: 0 24rpx 20rpx;
-  box-shadow: $app-shadow-card;
-  
+  border-radius: 0;
+  padding: 28rpx 30rpx;
+  margin: 0 0 16rpx;
+
   .time-left {
     display: flex;
     align-items: center;
-    
+
+    .time-badge {
+      width: 40rpx;
+      height: 40rpx;
+      border-radius: 12rpx;
+      background: $app-primary-soft;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 14rpx;
+    }
+
     .label {
       font-size: 28rpx;
       color: $app-text;
       font-weight: 600;
-      margin-right: 20rpx;
+      margin-right: 16rpx;
     }
-    
+
     .value {
       font-size: 28rpx;
       color: $app-text;
       font-weight: 700;
-      
+
       &.fast {
         color: $app-primary;
       }
     }
   }
-  
+
   .time-right {
     display: flex;
     align-items: center;
-    
+
     .sub-text {
-      font-size: 26rpx;
+      font-size: 24rpx;
       color: $app-text-tertiary;
-      margin-right: 10rpx;
+      margin-right: 8rpx;
     }
   }
 }
@@ -562,124 +701,138 @@ $primary: $app-primary;
 // 3. 商品区域
 .goods-section {
   background: #fff;
-  border-radius: $app-radius-lg;
-  padding: 30rpx;
-  margin: 0 24rpx 20rpx;
-  box-shadow: $app-shadow-card;
-  
+  border-radius: 0;
+  padding: 28rpx 30rpx;
+  margin: 0 0 16rpx;
+
   .store-header {
     display: flex;
     align-items: center;
-    padding-bottom: 20rpx;
+    padding-bottom: 22rpx;
     border-bottom: 1rpx solid $app-line;
-    margin-bottom: 20rpx;
-    
+
     .store-icon {
-      width: 48rpx;
-      height: 48rpx;
-      border-radius: $app-radius-sm;
-      margin-right: 16rpx;
+      width: 44rpx;
+      height: 44rpx;
+      border-radius: 10rpx;
+      margin-right: 14rpx;
+      background: $app-bg;
     }
-    
+
     .store-name {
+      flex: 1;
       font-size: 28rpx;
       color: $app-text;
       font-weight: 700;
     }
   }
-  
+
   .goods-list {
     .goods-item {
       display: flex;
-      padding: 20rpx 0;
-      
+      padding: 24rpx 0;
+
       .goods-img {
-        width: 120rpx;
-        height: 120rpx;
-        border-radius: $app-radius-sm;
+        width: 136rpx;
+        height: 136rpx;
+        border-radius: $app-radius-md;
         margin-right: 20rpx;
         background: $app-bg;
+        flex-shrink: 0;
       }
-      
+
       .goods-info {
         flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        
+
         .goods-name {
           font-size: 28rpx;
           color: $app-text;
+          font-weight: 500;
           line-height: 1.4;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
         }
-        
+
         .goods-sku {
-          font-size: 24rpx;
+          font-size: 23rpx;
           color: $app-text-tertiary;
+          margin-top: 6rpx;
         }
-        
+
         .goods-bottom {
           display: flex;
           justify-content: space-between;
-          align-items: center;
-          
+          align-items: baseline;
+
           .goods-price {
-            font-size: 28rpx;
+            font-size: 30rpx;
             color: $app-text;
             font-weight: 700;
+
+            .yuan {
+              font-size: 22rpx;
+              margin-right: 2rpx;
+            }
           }
-          
+
           .goods-count {
-            font-size: 26rpx;
+            font-size: 24rpx;
             color: $app-text-tertiary;
           }
         }
       }
     }
   }
-  
+
   .fee-list {
-    margin-top: 20rpx;
     padding-top: 20rpx;
     border-top: 1rpx dashed $app-line;
-    
+
     .fee-item {
       display: flex;
       justify-content: space-between;
       margin-bottom: 16rpx;
-      
+
       .fee-label {
-        font-size: 26rpx;
+        font-size: 25rpx;
         color: $app-text-secondary;
       }
-      
+
       .fee-value {
-        font-size: 26rpx;
+        font-size: 25rpx;
         color: $app-text;
-        
+
         &.free, &.discount {
           color: $app-primary;
         }
       }
     }
   }
-  
-  .total-row {
+
+  .saved-row {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    margin-top: 20rpx;
-    padding-top: 20rpx;
+    padding-top: 16rpx;
     border-top: 1rpx solid $app-line;
-    
-    .total-label {
-      font-size: 26rpx;
-      color: $app-text-secondary;
-      margin-right: 20rpx;
+
+    .saved-tag {
+      font-size: 22rpx;
+      color: #fff;
+      background: $app-gradient-btn;
+      padding: 4rpx 12rpx;
+      border-radius: 6rpx;
+      margin-right: 12rpx;
     }
-    
-    .total-price {
-      font-size: 36rpx;
+
+    .saved-price {
+      font-size: 28rpx;
       color: $app-primary;
       font-weight: 700;
     }
@@ -692,33 +845,32 @@ $primary: $app-primary;
   justify-content: space-between;
   align-items: center;
   background: #fff;
-  border-radius: $app-radius-lg;
-  padding: 30rpx;
-  margin: 0 24rpx 20rpx;
-  box-shadow: $app-shadow-card;
-  
+  border-radius: 0;
+  padding: 28rpx 30rpx;
+  margin: 0 0 16rpx;
+
   .label {
     font-size: 28rpx;
     color: $app-text;
     font-weight: 600;
   }
-  
+
   .remark-content {
     display: flex;
     align-items: center;
     flex: 1;
     margin-left: 20rpx;
     justify-content: flex-end;
-    
+
     .remark-text {
-      font-size: 26rpx;
+      font-size: 25rpx;
       color: $app-text;
-      max-width: 400rpx;
+      max-width: 420rpx;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       margin-right: 10rpx;
-      
+
       &.empty {
         color: $app-text-tertiary;
       }
@@ -729,62 +881,75 @@ $primary: $app-primary;
 // 5. 支付方式
 .pay-section {
   background: #fff;
-  border-radius: $app-radius-lg;
-  padding: 30rpx;
-  margin: 0 24rpx 20rpx;
-  box-shadow: $app-shadow-card;
-  
+  border-radius: 0;
+  padding: 28rpx 30rpx;
+  margin: 0 0 16rpx;
+
   .pay-title {
     font-size: 28rpx;
     color: $app-text;
     font-weight: 700;
-    margin-bottom: 20rpx;
+    margin-bottom: 10rpx;
   }
-  
+
   .pay-options {
     .pay-item {
       display: flex;
       align-items: center;
-      padding: 20rpx 0;
+      padding: 22rpx 0;
       border-bottom: 1rpx solid $app-line;
-      
+
       &:last-child {
         border-bottom: none;
-        padding-bottom: 0;
       }
-      
+
       &.active {
         .pay-name {
-          color: $app-primary;
+          color: $app-text;
+          font-weight: 600;
         }
       }
-      
+
       .pay-icon {
         width: 48rpx;
         height: 48rpx;
-        margin-right: 20rpx;
+        border-radius: 14rpx;
+        color: #fff;
+        font-size: 26rpx;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 18rpx;
+        flex-shrink: 0;
+
+        &--wechat {
+          background: #07c160;
+        }
+
+        &--alipay {
+          background: #1677ff;
+        }
       }
-      
+
       .pay-name {
         flex: 1;
         font-size: 28rpx;
         color: $app-text;
       }
-      
+
       .pay-check {
         width: 36rpx;
         height: 36rpx;
-        border: 2rpx solid $app-line;
+        border: 2rpx solid #d9dce1;
         border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
-        
-        .check-circle {
-          width: 20rpx;
-          height: 20rpx;
+
+        &.checked {
           background: $app-primary;
-          border-radius: 50%;
+          border-color: $app-primary;
         }
       }
     }
@@ -796,7 +961,7 @@ $primary: $app-primary;
   height: 140rpx;
 }
 
-// 6. 底部固定栏（优化版）
+// 6. 底部固定栏（去掉合计与件数，整宽按钮、小圆角）
 .submit-bar {
   position: fixed;
   left: 0;
@@ -804,132 +969,184 @@ $primary: $app-primary;
   bottom: 0;
   background: #fff;
   z-index: 100;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
   box-shadow: $app-shadow-float;
-  
-  .submit-content {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16rpx 24rpx;
-    height: 100rpx;
-    box-sizing: border-box;
-  }
-  
-  .price-wrap {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    
-    .price-row {
-      display: flex;
-      align-items: baseline;
-      
-      .total-label {
-        font-size: 24rpx;
-        color: $app-text-secondary;
-        margin-right: 8rpx;
-      }
-      
-      .price-symbol {
-        font-size: 22rpx;
-        color: $app-primary;
-        font-weight: 700;
-      }
-      
-      .price-value {
-        font-size: 38rpx;
-        color: $app-primary;
-        font-weight: 700;
-        line-height: 1;
-      }
-    }
-    
-    .discount-row, .count-row {
-      display: flex;
-      align-items: center;
-      margin-top: 4rpx;
-      gap: 16rpx;
-      
-      text {
-        font-size: 20rpx;
-        color: $app-text-tertiary;
-      }
-    }
-  }
-  
+
   .submit-btn {
-    min-width: 180rpx;
-    height: 76rpx;
-    padding: 0 32rpx;
+    width: 100%;
+    height: 88rpx;
+    padding: 0 28rpx;
     margin: 0;
-    margin-left: 20rpx;
     background: $app-gradient-btn;
     color: #fff;
-    font-size: 28rpx;
+    font-size: 30rpx;
     font-weight: 700;
-    border-radius: 999rpx;
+    border-radius: 12rpx;
     border: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
     white-space: nowrap;
-    box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
-    
+    line-height: 1;
+
+    .btn-text {
+      font-size: 28rpx;
+      font-weight: 700;
+    }
+
+    .btn-price {
+      font-size: 30rpx;
+      font-weight: 700;
+      margin-left: 8rpx;
+
+      .btn-symbol {
+        font-size: 22rpx;
+        margin-right: 2rpx;
+      }
+    }
+
     &.disabled {
       background: #d9dce1;
+      color: #fff;
       box-shadow: none;
     }
-    
+
     &:active {
       opacity: 0.9;
     }
   }
 }
 
-// 弹窗样式
+// 弹窗通用标题
+.popup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24rpx;
+
+  .popup-title {
+    font-size: 32rpx;
+    font-weight: 700;
+    color: $app-text;
+  }
+}
+
+// 地址选择底部弹窗
+.address-popup {
+  background: #fff;
+  border-radius: 32rpx 32rpx 0 0;
+  padding: 32rpx 30rpx calc(20rpx + env(safe-area-inset-bottom));
+
+  .address-popup-list {
+    max-height: 60vh;
+  }
+
+  .popup-address-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24rpx 20rpx;
+    margin-bottom: 14rpx;
+    background: $app-bg;
+    border: 2rpx solid transparent;
+    border-radius: $app-radius-md;
+
+    &.active {
+      background: #fff3ed;
+      border-color: rgba(255, 93, 58, 0.3);
+
+      .item-detail {
+        color: $app-primary;
+      }
+    }
+
+    .item-main {
+      flex: 1;
+      min-width: 0;
+      margin-right: 16rpx;
+    }
+
+    .item-detail {
+      font-size: 28rpx;
+      font-weight: 600;
+      color: $app-text;
+      line-height: 1.45;
+      margin-bottom: 10rpx;
+    }
+
+    .item-user {
+      display: flex;
+      align-items: center;
+
+      .item-name, .item-phone {
+        font-size: 24rpx;
+        color: $app-text-secondary;
+        margin-right: 16rpx;
+      }
+
+      .item-default {
+        font-size: 20rpx;
+        color: $app-primary;
+        background: #fff;
+        padding: 2rpx 10rpx;
+        border-radius: 6rpx;
+      }
+    }
+  }
+
+  .popup-empty {
+    padding: 80rpx 0;
+    text-align: center;
+    font-size: 28rpx;
+    color: $app-text-tertiary;
+  }
+
+  .popup-footer {
+    padding-top: 16rpx;
+    border-top: 1rpx solid $app-line;
+
+    .popup-add-btn {
+      height: 84rpx;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8rpx;
+      font-size: 28rpx;
+      font-weight: 600;
+      color: $app-primary;
+    }
+  }
+}
+
+// 送达时间弹窗
 .time-popup {
   background: #fff;
   border-radius: 32rpx 32rpx 0 0;
   padding: 30rpx;
-  
-  .popup-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 30rpx;
-    
-    text {
-      font-size: 32rpx;
-      font-weight: 700;
-      color: $app-text;
-    }
-  }
-  
+  padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
+
   .time-list {
     max-height: 600rpx;
     overflow-y: auto;
-    
+
     .time-item {
       display: flex;
       align-items: center;
       padding: 30rpx 0;
       border-bottom: 1rpx solid $app-line;
-      
+
       &.active {
         .time-text {
           color: $app-primary;
         }
       }
-      
+
       .time-text {
         font-size: 30rpx;
         color: $app-text;
         margin-right: 20rpx;
       }
-      
+
       .time-sub {
         flex: 1;
         font-size: 26rpx;
@@ -944,7 +1161,7 @@ $primary: $app-primary;
   border-radius: $app-radius-lg;
   padding: 40rpx;
   width: 600rpx;
-  
+
   .popup-title {
     font-size: 32rpx;
     font-weight: 700;
@@ -952,7 +1169,7 @@ $primary: $app-primary;
     text-align: center;
     margin-bottom: 30rpx;
   }
-  
+
   .remark-input {
     width: 100%;
     height: 200rpx;
@@ -963,12 +1180,12 @@ $primary: $app-primary;
     color: $app-text;
     box-sizing: border-box;
   }
-  
+
   .popup-btns {
     display: flex;
     justify-content: space-between;
     margin-top: 30rpx;
-    
+
     button {
       flex: 1;
       margin: 0 10rpx;
@@ -976,12 +1193,12 @@ $primary: $app-primary;
       font-size: 28rpx;
       border-radius: 999rpx;
       border: none;
-      
+
       &.btn-cancel {
         background: $app-bg;
         color: $app-text-secondary;
       }
-      
+
       &.btn-confirm {
         background: $app-gradient-btn;
         color: #fff;

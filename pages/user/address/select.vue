@@ -230,12 +230,13 @@
 			/** 保存位置并返回首页刷新门店（无坐标的地址先尝试按地址文本解析坐标） */
 			async saveLocationAndBack(payload) {
 				const { name } = payload;
+				const geocodeKeyword = payload.geocodeKeyword || name;
 				let lat = payload.lat != null ? parseFloat(payload.lat) : null;
 				let lng = payload.lng != null ? parseFloat(payload.lng) : null;
 				if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
 					lat = null;
 					lng = null;
-					const coords = await this.geocodeAddress(name);
+					const coords = await this.geocodeAddress(geocodeKeyword);
 					if (coords) {
 						lat = coords.lat;
 						lng = coords.lng;
@@ -424,9 +425,12 @@
 			},
 
 			selectSearchResult(item) {
-				const name = [item.name, item.address].filter(Boolean).join(' ');
+				// 顶部定位标题只显示 POI 短名（如「海棠郡」），详细地址仅用于无坐标时的地理编码补全
+				const name = (item.name || '').trim();
+				const geocodeKeyword = [item.cityname, item.adname, item.address].filter(Boolean).join('') || name;
 				this.saveLocationAndBack({
-					name: name || item.name,
+					name: name || geocodeKeyword,
+					geocodeKeyword,
 					lat: item.lat,
 					lng: item.lng,
 					addressId: null

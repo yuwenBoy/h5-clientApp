@@ -178,12 +178,16 @@ export default {
 			this.currentCity = display;
 			try {
 				uni.setStorageSync('currentCity', stored);
+				// 标记 source: 'city'，避免首页 GPS 定位覆盖用户选择的城市
 				uni.setStorageSync('locationInfo', {
 					name: stored,
 					city: stored,
 					lat: null,
-					lng: null
+					lng: null,
+					source: 'city'
 				});
+				// 通知首页按新城市重新匹配附近门店
+				uni.setStorageSync('homeNeedRefresh', true);
 			} catch (e) {
 				console.error('保存城市失败', e);
 			}

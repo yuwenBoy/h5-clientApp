@@ -229,16 +229,35 @@ const DEFAULT_EXPIRE_TIME = 15 * 60 * 1000
 // 即将过期提醒时间（毫秒），默认5分钟
 const WARNING_TIME = 5 * 60 * 1000
 
+// 将时间值统一转为毫秒时间戳：支持秒/毫秒数字、数字字符串、日期字符串
+let toMsTimestamp = function(value) {
+	if (value == null || value === '') return 0
+	if (typeof value === 'number') {
+		// 10位为秒级时间戳转毫秒，其余按毫秒处理
+		return value < 1e12 ? value * 1000 : value
+	}
+	if (typeof value === 'string' && /^\d+$/.test(value)) {
+		const n = Number(value)
+		return n < 1e12 ? n * 1000 : n
+	}
+	// 日期字符串："2026-01-01 12:00:00" 转 ISO 分隔符，避免部分内核解析失败
+	const str = String(value).replace(' ', 'T')
+	const t = new Date(str).getTime()
+	return isNaN(t) ? 0 : t
+}
+
 // 计算订单过期时间戳
-// expireTime: 过期时间戳（秒），createTime: 创建时间戳（秒），expireMinutes: 过期分钟数
+// expireTime: 过期时间，createTime: 创建时间（均支持秒/毫秒时间戳、日期字符串），expireMinutes: 过期分钟数
 let calculateExpireTime = function(expireTime, createTime, expireMinutes = 15) {
 	// 优先使用后端返回的过期时间
-	if (expireTime) {
-		return expireTime * 1000
+	const expireMs = toMsTimestamp(expireTime)
+	if (expireMs) {
+		return expireMs
 	}
 	// 如果没有，则使用创建时间 + 过期分钟数
-	if (createTime) {
-		return createTime * 1000 + expireMinutes * 60 * 1000
+	const createMs = toMsTimestamp(createTime)
+	if (createMs) {
+		return createMs + expireMinutes * 60 * 1000
 	}
 	// 默认15分钟后过期
 	return Date.now() + expireMinutes * 60 * 1000

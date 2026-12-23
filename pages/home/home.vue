@@ -14,7 +14,7 @@
  					<view class="location-bar" :class="{ 'locating': isLocating }" @click="chooseLocation">
 						<image class="location-icon" src="/static/img/local-icon.png" mode="widthFix" />
 						<view class="location-content">
-							<text class="location-text">{{ trimToMainLocation(currentLocation) || '定位中…' }}</text>
+							<text class="location-text">{{ shortLocationTitle(currentLocation) || '定位中…' }}</text>
 							<view class="location-arrow">
 								<view class="refresh-btn" v-if="isLocating">
 									<view class="refresh-spinner"></view>
@@ -45,6 +45,16 @@
 							<text class="section-title">附近商家</text>
 							<view class="section-title-bar"></view>
 						</view>
+						<!-- 经营范围分类筛选 tab -->
+						<scroll-view class="filter-tab-scroll" scroll-x="true" scroll-with-animation>
+							<view class="filter-tab-nav">
+								<view class="filter-tab-item" :class="{ active: activeCategoryId === 0 }" @click="onCategoryTabClick(0)">全部</view>
+								<view class="filter-tab-item" v-for="(item, index) in categoryTabs" :key="item.id"
+									:class="{ active: activeCategoryId === item.id }" @click="onCategoryTabClick(item.id)">
+									{{ item.name }}
+								</view>
+							</view>
+						</scroll-view>
 						<view class="store-list-wrapper">
 							<view class="store-list" v-if="storeList.length > 0">
 								<view class="store-card" v-for="(store, index) in storeList" :key="store.id" @click="toStoreDetail(store)">
@@ -86,8 +96,12 @@
 								</view>
 							</view>
 							<view class="empty-box" v-if="storeList.length === 0 && isLoaded">
-								<image class="empty-icon" src="/static/images/empty.png" />
-								<text class="empty-text">暂无优质商家</text>
+								<view class="empty-icon-wrap">
+									<uni-icons type="shop" size="44" color="#c7ccd6" />
+								</view>
+								<text class="empty-title">附近暂无商家</text>
+								<text class="empty-desc">换个位置或稍后再试试</text>
+								<view class="empty-reload" @click="reloadStores">重新定位</view>
 							</view>
 						</view>
 					</view>
@@ -102,6 +116,16 @@
  // 默认兜底坐标（北京天安门）
 const DEFAULT_LAT = 39.9042;
 const DEFAULT_LNG = 116.4074;
+// 门店配送范围上限（米）：超出当前位置该距离的跨城门店不展示（可按业务调整）
+const MAX_STORE_DISTANCE_METERS = 30000;
+
+/** 从城市名或完整地址中提取地级市关键字（如「北京市通州区…」→「北京」） */
+function extractCityKey(text) {
+	const s = String(text || '').trim();
+	const m = s.match(/(?:省|自治区)([^市州盟]{2,10})[市州盟]/) || s.match(/^([^省市区县]{2,10})[市州盟]/);
+	if (m) return m[1];
+	return s.replace(/(特别行政区|自治区|自治州|地区|盟|市|县|区)$/, '').trim();
+}
  
  export default {
  	mixins: [MescrollMixin],
@@ -126,6 +150,8 @@ const DEFAULT_LNG = 116.4074;
 				{ id: 7, name: "奶茶", icon: "https://picsum.photos/120/120?random=7" },
 				{ id: 8, name: "更多", icon: "https://picsum.photos/120/120?random=8" }
 			],
+			categoryTabs: [], // 经营范围二级分类
+			activeCategoryId: 0, // 当前选中的分类（0=全部）
 			storeList: [],
 			isLoaded: false,
 			isLocating: false,
@@ -136,12 +162,15 @@ const DEFAULT_LNG = 116.4074;
 			pendingStoreRefresh: false
 		};
 	},
- 	onLoad() {
+		onLoad() {
 		// 关闭骨架屏兜底
 		setTimeout(() => {
 			if (this.pageLoading) this.pageLoading = false;
 		}, 5000);
-		
+
+		// 加载经营范围分类 tab
+		this.loadCategoryTabs();
+
 		// 开始定位流程
 		this.startLocationProcess();
 	},
@@ -151,10 +180,10 @@ const DEFAULT_LNG = 116.4074;
  		this.syncLocationFromStorage();
  	},
  	methods: {
-			// 用户手动选过地址后，不再用 GPS 覆盖（即使所选地址没有坐标，也尊重用户选择）
+			// 用户手动选过地址/城市后，不再用 GPS 覆盖（即使所选地址没有坐标，也尊重用户选择）
 			isUserSelectedLocation() {
 				const loc = uni.getStorageSync('locationInfo');
-				return !!(loc && loc.source === 'user');
+				return !!(loc && (loc.source === 'user' || loc.source === 'city'));
 			},
 
 			applyCachedUserLocation() {
@@ -407,8 +436,6 @@ const DEFAULT_LNG = 116.4074;
 				success: (res) => {
 					const lat = res.latitude;
 					const lng = res.longitude;
-					alert('获取定位成功')
-					alert(JSON.stringify(res))
 					this.getAddressByLocation(lat, lng);
 				},
 				fail: (err) => {
@@ -514,7 +541,25 @@ const DEFAULT_LNG = 116.4074;
 			return str.slice(0, lastEnd);
 		},
  		
- 		// 点击定位栏
+ 		// 顶部定位标题只显示简短 POI 名称（如「海棠郡」），去掉后面的街道门牌等长文案
+		shortLocationTitle(address) {
+			if (!address) return '';
+			const str = String(address).trim();
+			// 「海棠郡 大庆路街道大庆路庆新路口」这类「POI 名 + 空格 + 详细地址」，只取第一段
+			const firstPart = str.split(/\s+/)[0];
+			const levelReg = /(特别行政区|自治区|自治州|省|市|盟|区|县|旗|林区)/;
+			if (firstPart && firstPart !== str && !levelReg.test(firstPart)) {
+				return firstPart;
+			}
+			return this.trimToMainLocation(str);
+		},
+
+		// 空状态「重新定位」：重新走定位流程并刷新附近商家
+		reloadStores() {
+			this.startLocationProcess();
+		},
+
+		// 点击定位栏
 		chooseLocation() {
 			// 定位中时不允许跳转，提示用户等待定位完成
 			if (this.isLocating) {
@@ -695,31 +740,48 @@ const DEFAULT_LNG = 116.4074;
 			}
 		},
 
-		/** 用户选中的地址没有坐标时，按地址文本自动补全坐标（成功后门店距离可正常计算） */
+		/** 用户选中的地址/城市没有坐标时，按地址文本自动补全坐标（成功后门店距离可正常计算） */
 		async backfillLocationCoords(loc) {
-			if (!loc || !loc.name) return;
-			if (this._backfilling) return;
+			if (!loc) return;
+			const city = loc.city || loc.name;
+			if (!city || this._backfilling) return;
 			this._backfilling = true;
+			const normalizeCity = (s) => String(s || '').replace(/(特别行政区|自治区|自治州|地区|盟|市|县|区)$/, '').trim();
 			try {
 				const res = await this.$request.post(this.$apis.common.searchAddress, {
-					keyword: loc.name
+					keyword: city,
+					city
 				});
 				const resultObj = (res && res.success && res.result) || {};
-				for (const key in resultObj) {
-					if (!resultObj.hasOwnProperty(key)) continue;
-					const item = resultObj[key];
-					const lat = parseFloat(item.lat || item.latitude);
-					const lng = parseFloat(item.lng || item.longitude);
-					if (isNaN(lat) || isNaN(lng)) continue;
-					uni.setStorageSync('locationInfo', { ...loc, lat, lng });
-					uni.setStorageSync('lastLocation', { lat, lng, name: loc.name });
-					this.latitude = lat;
-					this.longitude = lng;
-					this.refreshStoreList();
-					return;
+				const targetCity = normalizeCity(city);
+				const candidates = Object.keys(resultObj)
+					.map((key) => resultObj[key])
+					.filter((item) => item && typeof item === 'object');
+				// 优先取与所选城市一致的结果，避免匹配到同名外地的 POI
+				const preferred =
+					candidates.find((item) => normalizeCity(item.cityname || item.city) === targetCity) ||
+					candidates[0];
+				if (preferred) {
+					const lat = parseFloat(preferred.lat || preferred.latitude);
+					const lng = parseFloat(preferred.lng || preferred.longitude);
+					if (!isNaN(lat) && !isNaN(lng)) {
+						uni.setStorageSync('locationInfo', { ...loc, lat, lng });
+						uni.setStorageSync('lastLocation', { lat, lng, name: loc.name });
+						this.latitude = lat;
+						this.longitude = lng;
+						this.refreshStoreList();
+						return;
+					}
 				}
+				// 解析不到坐标也按当前城市刷新，避免继续展示旧位置的跨城门店
+				this.latitude = null;
+				this.longitude = null;
+				this.refreshStoreList();
 			} catch (error) {
 				console.warn('地址坐标补全失败:', error);
+				this.latitude = null;
+				this.longitude = null;
+				this.refreshStoreList();
 			} finally {
 				this._backfilling = false;
 			}
@@ -749,8 +811,14 @@ const DEFAULT_LNG = 116.4074;
 					lng = null;
 				}
 			}
-			const params = { page: page.num, size: page.size };
-			if (lat != null && lng != null && !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lng))) {
+			const hasCoord = lat != null && lng != null && !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lng));
+			// 当前城市：用于传给门店接口，以及无坐标时按门店地址兜底匹配
+			const cityName = (cached && (cached.city || cached.name)) || uni.getStorageSync('currentCity') || '';
+			const cityKey = extractCityKey(cityName);
+
+			// 一次多取一些门店再按范围过滤，避免前端过滤后误判为没有更多数据
+			const params = { page: page.num, size: Math.max(Number(page.size) || 20, 100) };
+			if (hasCoord) {
 				params.lat = parseFloat(lat);
 				params.lng = parseFloat(lng);
 			} else if (!cached) {
@@ -758,25 +826,71 @@ const DEFAULT_LNG = 116.4074;
 				params.lat = DEFAULT_LAT;
 				params.lng = DEFAULT_LNG;
 			}
+			if (cityKey) params.city = cityKey;
+			// 经营范围分类筛选（0=全部）
+			if (this.activeCategoryId) params.categoryId = this.activeCategoryId;
 			
+			// 防重复调用：同参数请求进行中时直接跳过（onLoad/onShow/mescrollInit 等多路触发会重复 resetUpScroll）
+			const reqKey = JSON.stringify(params);
+			if (this._storeReqKey === reqKey) {
+				return;
+			}
+			this._storeReqSeq = (this._storeReqSeq || 0) + 1;
+			const reqSeq = this._storeReqSeq;
+			this._storeReqKey = reqKey;
 			this.$request.post(this.$apis.index.storeList, params).then(res => {
+				// 丢弃过期响应：已有更新的请求发出
+				if (reqSeq !== this._storeReqSeq) return;
+				this._storeReqKey = null;
 				const arr = res.result.content || [];
-				const total = res.result.totalElements || 0;
-				arr.forEach(store => {
+				// 只展示当前位置配送范围内的门店，过滤掉跨城几百公里的结果
+				const visible = arr.filter(store => {
+					if (hasCoord && store.distance != null && Number(store.distance) > MAX_STORE_DISTANCE_METERS) {
+						return false;
+					}
+					if (!hasCoord && cityKey && store.detail_address && !String(store.detail_address).includes(cityKey)) {
+						return false;
+					}
+					return true;
+				});
+				visible.forEach(store => {
 					if (store.distanceText) store.distanceText = store.distanceText.replace('公里', 'km');
 				});
+				visible.sort((a, b) => (Number(a.distance) || 0) - (Number(b.distance) || 0));
 				if (page.num === 1) this.storeList = [];
-				this.storeList = this.storeList.concat(arr);
+				this.storeList = this.storeList.concat(visible);
 				this.isLoaded = true;
 				if (page.num === 1) this.pageLoading = false;
-				this.mescroll.endSuccess(arr.length, total);
+				// 前端已按范围过滤，用过滤后的数量结束分页
+				const endTotal = page.num === 1 ? visible.length : this.storeList.length;
+				this.mescroll.endSuccess(visible.length, endTotal);
 			}).catch(() => {
+				// 丢弃过期响应：已有更新的请求发出
+				if (reqSeq !== this._storeReqSeq) return;
+				this._storeReqKey = null;
 				this.pageLoading = false;
 				this.mescroll.endErr();
 			});
 		},
  		
  		toSearchPage() { uni.navigateTo({ url: "/pages/home/search" }); },
+		// 加载经营范围二级分类 tab
+		loadCategoryTabs() {
+			this.$request.post(this.$apis.index.categoryList, {}).then(res => {
+				const arr = res.result || [];
+				this.categoryTabs = Array.isArray(arr) ? arr : [];
+			}).catch(() => {});
+		},
+		// 切换分类筛选
+		onCategoryTabClick(categoryId) {
+			if (this.activeCategoryId === categoryId) return;
+			this.activeCategoryId = categoryId;
+			// 重置列表并重新加载第一页
+			this.storeList = [];
+			this.isLoaded = false;
+			this._storeReqKey = null;
+			this.mescroll.resetUpScroll();
+		},
  		categoryClick(item) { uni.navigateTo({ url: `/pages/home/category?id=${item.id}&name=${item.name}` }); },
  		toStoreDetail(store) {
  			this.$Router.push({ path: '/pages/home/storeDetail', query: { id: store.id } });
@@ -919,9 +1033,33 @@ const DEFAULT_LNG = 116.4074;
  			}
  		}
  	}
- 	.store-section {
- 		margin-top: 12rpx;
- 		.section-header {
+	.store-section {
+		margin-top: 12rpx;
+		.filter-tab-scroll {
+			background: transparent;
+			white-space: nowrap;
+		}
+		.filter-tab-nav {
+			display: flex;
+			padding: 4rpx 24rpx 16rpx;
+			.filter-tab-item {
+				flex-shrink: 0;
+				margin-right: 16rpx;
+				padding: 10rpx 30rpx;
+				font-size: 26rpx;
+				color: $app-text-secondary;
+				background: #fff;
+				border-radius: 30rpx;
+				border: 2rpx solid $app-line;
+				&.active {
+					color: #fff;
+					background: $app-primary;
+					border-color: $app-primary;
+					font-weight: 600;
+				}
+			}
+		}
+		.section-header {
 			display: flex;
 			align-items: center;
 			justify-content: flex-start;
@@ -950,15 +1088,15 @@ const DEFAULT_LNG = 116.4074;
 		}
  	}
  	.store-list {
-		padding: 0 24rpx 30rpx;
+		padding: 0;
 		.store-card {
 			display: flex;
 			background: $app-card;
-			border-radius: $app-radius-lg;
+			border-radius: 0;
 			padding: 24rpx;
-			margin-bottom: 20rpx;
+			margin-bottom: 16rpx;
 			border: none;
-			box-shadow: $app-shadow-card;
+			box-shadow: none;
 			transition: transform 0.15s ease;
 			&:active {
 				transform: scale(0.985);
@@ -972,14 +1110,14 @@ const DEFAULT_LNG = 116.4074;
 			width: 184rpx;
 			height: 184rpx;
 			flex-shrink: 0;
-			border-radius: 20rpx;
+			border-radius: 12rpx;
 			overflow: hidden;
 			background: $app-bg;
 		}
  		.store-image {
 			width: 100%;
 			height: 100%;
-			border-radius: 20rpx;
+			border-radius: 12rpx;
 		}
 		.store-card-info {
 			flex: 1;
@@ -1085,19 +1223,46 @@ const DEFAULT_LNG = 116.4074;
 			}
 		}
  	}
- 	.empty-box {
- 		padding: 100rpx 0;
- 		text-align: center;
- 		.empty-icon {
- 			width: 200rpx;
- 			height: 200rpx;
- 		}
- 		.empty-text {
- 			margin-top: 20rpx;
- 			font-size: 28rpx;
- 			color: #999;
- 		}
- 	}
+	.empty-box {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 90rpx 40rpx 110rpx;
+		.empty-icon-wrap {
+			width: 128rpx;
+			height: 128rpx;
+			border-radius: 50%;
+			background: $app-bg;
+			border: 2rpx solid $app-line;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.empty-title {
+			margin-top: 28rpx;
+			font-size: 30rpx;
+			font-weight: 600;
+			color: $app-text-secondary;
+		}
+		.empty-desc {
+			margin-top: 10rpx;
+			font-size: 24rpx;
+			color: $app-text-tertiary;
+		}
+		.empty-reload {
+			margin-top: 32rpx;
+			padding: 16rpx 48rpx;
+			border-radius: $app-radius-sm;
+			background: $app-primary-soft;
+			font-size: 26rpx;
+			font-weight: 600;
+			color: $app-primary;
+			&:active {
+				opacity: 0.8;
+			}
+		}
+	}
 	// mescroll 底部加载提示区域
 	::v-deep .mescroll-upwarp {
 		min-height: 60rpx;
