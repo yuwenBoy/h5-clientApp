@@ -1,4 +1,6 @@
 	import Router from '../router/index.js'
+	import { API_BASE_URL } from './server.js'
+	const IMAGE_ORIGIN = API_BASE_URL.replace(/\/basic-api\/?$/, '')
 	// 项目名称
 	const PROJECT_NAME = 'jxxqz-h5'
 	
@@ -212,10 +214,14 @@
  const isPhone = (phone) => /^1[3-9]\d{9}$/.test(phone);
  const isCode = (code) => /^\d{6}$/.test(code);
 
-// 处理图片URL，替换域名
+// 处理图片URL：将失效的旧域名/七牛域名映射到本地静态图片目录
 let processImageUrl = function(url) {
 	if (!url) return ''
-	return url.replace('image.jxxqz.com', '192.168.124.25')
+	if (/clouddn\.com|image\.jxxqz\.com/i.test(url)) {
+		const filename = String(url).split('/').pop().split('?')[0]
+		return filename ? `${IMAGE_ORIGIN}/upload/${filename}` : ''
+	}
+	return url
 }
 
 // 商品图片缺省占位图（浅灰底 + 图片图标，无图或加载失败时使用）
