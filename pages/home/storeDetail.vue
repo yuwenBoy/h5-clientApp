@@ -2,6 +2,11 @@
  	<view class="store-page">
  		<!-- 骨架屏 -->
  		<store-detail-skeleton v-if="pageLoading" />
+ 		<!-- 加载失败态 -->
+ 		<view class="store-error" v-else-if="loadError">
+ 			<text class="error-text">{{ loadError }}</text>
+ 			<button class="error-retry" @click="retryLoad">重新加载</button>
+ 		</view>
  		
  		<template v-else>
  			<!-- 1. 门店头部 -->
@@ -57,20 +62,20 @@
  
  			<view class="main-content">
  				<!-- 左侧分类 -->
- 				<scroll-view class="category-sidebar" scroll-y :scroll-top="sidebarScrollTop" scroll-with-animation>
- 					<view v-for="(cat, index) in categories" :key="index" class="cat-item"
- 						:class="{ active: activeCat === index }" @click="clickCategory(index)">
- 						{{ cat.name }}
- 					</view>
- 				</scroll-view>
- 
- 				<!-- 右侧商品列表 -->
- 				<scroll-view class="goods-list" scroll-y :scroll-top="goodsScrollTop" scroll-with-animation
- 					@scroll="onGoodsScroll">
- 					<view v-for="(cat, cIndex) in categories" :key="cIndex" class="cat-section">
- 						<view class="cat-title">{{ cat.name }}</view>
- 						<view v-for="(goods, gIndex) in cat.goods" :key="gIndex" class="goods-item" @click="goToDetail(goods)">
- 							<image class="goods-img" :src="goods.img || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" @error="goods.img = $utils.GOODS_IMAGE_PLACEHOLDER" />
+				<scroll-view class="category-sidebar" scroll-y :scroll-top="sidebarScrollTop" scroll-with-animation>
+					<view v-for="(cat, index) in categories" :key="cat.id || cat.name || index" class="cat-item"
+						:class="{ active: activeCat === index }" @click="clickCategory(index)">
+						{{ cat.name }}
+					</view>
+				</scroll-view>
+
+				<!-- 右侧商品列表 -->
+				<scroll-view class="goods-list" scroll-y :scroll-top="goodsScrollTop" scroll-with-animation
+					@scroll="onGoodsScroll">
+					<view v-for="(cat, cIndex) in categories" :key="cat.id || cat.name || cIndex" class="cat-section">
+						<view class="cat-title">{{ cat.name }}</view>
+						<view v-for="(goods, gIndex) in cat.goods" :key="goods.productId || gIndex" class="goods-item" @click="goToDetail(goods)">
+							<image class="goods-img" :src="goods.img || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" :lazy-load="true" @error="goods.img = $utils.GOODS_IMAGE_PLACEHOLDER" />
  							<view class="goods-info">
  								<view class="goods-name">{{ goods.name }}</view>
  								<view class="goods-sales">月售 {{ goods.sales }}</view>
@@ -82,11 +87,11 @@
 								<!-- 多规格显示加减按钮（和单规格一样） -->
 								<view class="stepper" v-if="hasSpecs(goods)">
 									<!-- 已选过规格，显示数量加减 -->
-									<template v-if="getSpecGoodsCount(goods) > 0">
+									<template v-if="specCartCount(goods.productId) > 0">
 										<view class="btn-minus" @click.stop="isBusinessOpen ? decreaseSpecGoods(goods) : showClosedToast()">
 											<text class="minus-icon">−</text>
 										</view>
-										<text class="stepper-num">{{ getSpecGoodsCount(goods) }}</text>
+										<text class="stepper-num">{{ specCartCount(goods.productId) }}</text>
 										<view class="btn-plus" :class="{ disabled: !isBusinessOpen }" @click.stop="isBusinessOpen ? openSpec(goods, true) : showClosedToast()">
 											<text class="plus-icon">+</text>
 										</view>
@@ -100,11 +105,11 @@
 								</view>
 								<!-- 单规格显示加减按钮 -->
 								<view class="stepper" v-else>
-									<view class="btn-minus" v-if="getGoodsCount(goods) > 0" @click.stop="isBusinessOpen ? decreaseGoods(goods) : showClosedToast()">
+									<view class="btn-minus" v-if="singleCartCount(goods.productId) > 0" @click.stop="isBusinessOpen ? decreaseGoods(goods) : showClosedToast()">
 										<text class="minus-icon">−</text>
 									</view>
-									<text class="stepper-num" v-if="getGoodsCount(goods) > 0">
-										{{ getGoodsCount(goods) }}
+									<text class="stepper-num" v-if="singleCartCount(goods.productId) > 0">
+										{{ singleCartCount(goods.productId) }}
 									</text>
 									<view class="btn-plus" :class="{ disabled: !isBusinessOpen }" @click.stop="isBusinessOpen ? increaseGoods(goods) : showClosedToast()">
 										<text class="plus-icon">+</text>
@@ -119,8 +124,8 @@
  			</view>
  		</view>
  
- 		<!-- 4. 商家Tab -->
- 		<view class="tab-content merchant-content" v-show="activeTab === 'merchant'">
+		<!-- 4. 商家Tab（懒渲染，首次切换到时才创建 DOM） -->
+		<view class="tab-content merchant-content" v-if="activeTab === 'merchant'">
  			<!-- 门店名称、照片、标签 -->
  			<view class="merchant-section">
  				<view class="merchant-head">
@@ -133,8 +138,8 @@
 
  				<view class="merchant-photos" v-if="merchantPhotos.length">
  					<view
- 						v-for="(photo, index) in merchantPhotos"
- 						:key="index"
+					v-for="(photo, index) in merchantPhotos"
+					:key="photo.url || index"
  						class="photo-card"
  						:class="{ 'is-brand': index === 0 && merchantPhotos.length > 1 }"
  						@click="previewMerchantPhoto(index)"
@@ -304,15 +309,18 @@
  		data() {
  			return {
 				pageLoading: true,
+ 				loadError: '',
  				activeTab: 'menu',
  				activeCat: 0,
  				sidebarScrollTop: 0,
  				goodsScrollTop: 0,
- 				isClicking: false,
- 				sectionTops: [],
+				isClicking: false,
+				sectionTops: [],
+				sidebarHeight: 400,
+				sidebarItemHeight: 90,
 				showCart: false,
 				cartList: [],
- 				defaultLogo: 'https://picsum.photos/100/100?random=10',
+ 				defaultLogo: '/static/logo.png',
  				storeId: null,
  				storeInfo: {},
  				serviceTags: ['亮证经营', '食无忧保障', '售后无忧', '堂食店', '线上开票'],
@@ -341,6 +349,19 @@
 			businessHoursSummaryText() {
 				if (this.storeInfo.business_hours_text) return this.formatHm(this.storeInfo.business_hours_text)
 				return this.businessHoursLines.join('，')
+			},
+			// 购物车商品数量索引：模板中 O(1) 查询，避免每个商品行线性扫描 cartList
+			cartCountMaps() {
+				const single = new Map()
+				const spec = new Map()
+				for (const item of this.cartList) {
+					const pid = item.productId
+					spec.set(pid, (spec.get(pid) || 0) + item.count)
+					if (!item.specText) {
+						single.set(pid, (single.get(pid) || 0) + item.count)
+					}
+				}
+				return { single, spec }
 			},
 			cartCount() {
  				return this.cartList.reduce((sum, item) => sum + item.count, 0)
@@ -424,18 +445,14 @@
 				// 购物车按门店隔离
 				this.cartList = uni.getStorageSync('cartList_' + this.storeId) || []
 				this.getStoreDetail(this.storeId)
+			} else {
+				this.pageLoading = false
+				this.loadError = '缺少门店参数，无法加载'
 			}
 		},
 
     mounted(){
 			this.calcNoticeDuration()
-			
-			// 5秒后自动关闭骨架屏（防止接口异常一直显示）
-			setTimeout(() => {
-				if (this.pageLoading) {
-					this.pageLoading = false;
-				}
-			}, 5000);
 		},
 
 		onShow() {
@@ -443,10 +460,11 @@
 			if (!this.storeId) return
 			this.cartList = uni.getStorageSync('cartList_' + this.storeId) || []
 		},
- 
- 		onReady() {
- 			setTimeout(() => this.calcSectionTops(), 100)
- 		},
+
+		onHide() {
+			// 离开页面时立即落盘，避免防抖尚未触发导致购物车丢失
+			this.flushCart()
+		},
  
 		methods: {
 			// 返回上一页
@@ -513,35 +531,60 @@
  				this.noticeDuration = Math.max(8, len / 5)
  			},
  
- 			calcSectionTops() {
- 				const query = uni.createSelectorQuery().in(this)
- 				query.select('.goods-list').boundingClientRect()
- 				this.categories.forEach((_, i) => {
- 					query.select(`.cat-section:nth-child(${i + 1})`).boundingClientRect()
- 				})
- 				query.exec(res => {
- 					if (!res || !res[0]) return
- 					const t = res[0].top
- 					this.sectionTops = res.slice(1).map(i => i ? i.top - t : 0)
- 				})
- 			},
+			calcSectionTops() {
+				// 等 DOM 渲染完成后再量取分类区块位置；用 selectAll 一次性取回，避免 nth-child 依赖顺序
+				this.$nextTick(() => {
+					const query = uni.createSelectorQuery().in(this)
+					query.select('.goods-list').boundingClientRect()
+					query.selectAll('.cat-section').boundingClientRect()
+					query.select('.category-sidebar').boundingClientRect()
+					query.selectAll('.cat-item').boundingClientRect()
+					query.exec(res => {
+						if (!res) return
+						if (res[0] && Array.isArray(res[1])) {
+							const t = res[0].top
+							this.sectionTops = res[1].map(i => i ? i.top - t : 0)
+						}
+						// 侧栏定位用真实高度，避免屏幕/字号变化后偏移
+						if (res[2] && res[2].height) this.sidebarHeight = res[2].height
+						if (Array.isArray(res[3]) && res[3][0] && res[3][0].height) {
+							this.sidebarItemHeight = res[3][0].height
+						}
+					})
+				})
+			},
  
- 			// 判断商品是否有多规格
- 			hasSpecs(goods) {
- 				return goods.defaultSpec?.attrs && goods.defaultSpec.attrs.length > 0
- 			},
+			// 判断商品是否有多规格
+			hasSpecs(goods) {
+				return goods.defaultSpec?.attrs && goods.defaultSpec.attrs.length > 0
+			},
  
- 			// 获取单规格商品在购物车中的数量
- 			getGoodsCount(goods) {
- 				const item = this.cartList.find(i => i.productId === goods.productId && !i.specText)
- 				return item ? item.count : 0
- 			},
+			// 单规格商品在购物车中的数量（O(1)，数据来自 cartCountMaps）
+			singleCartCount(productId) {
+				return this.cartCountMaps.single.get(productId) || 0
+			},
  
- 			// 获取多规格商品在购物车中的总数量
- 			getSpecGoodsCount(goods) {
- 				const items = this.cartList.filter(i => i.productId === goods.productId)
- 				return items.reduce((sum, item) => sum + item.count, 0)
- 			},
+			// 多规格商品在购物车中的总数量（O(1)，数据来自 cartCountMaps）
+			specCartCount(productId) {
+				return this.cartCountMaps.spec.get(productId) || 0
+			},
+
+			// 购物车落盘：内存立即更新，磁盘写入防抖，避免连点 +/- 时同步写阻塞 UI
+			persistCart() {
+				if (this._cartPersistTimer) clearTimeout(this._cartPersistTimer)
+				this._cartPersistTimer = setTimeout(() => {
+					this.flushCart()
+				}, 200)
+			},
+
+			flushCart() {
+				if (this._cartPersistTimer) {
+					clearTimeout(this._cartPersistTimer)
+					this._cartPersistTimer = null
+				}
+				if (!this.storeId) return
+				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+			},
  
 			// 减少多规格商品数量
 			decreaseSpecGoods(goods) {
@@ -549,8 +592,14 @@
 				const items = this.cartList.filter(i => i.productId === goods.productId)
 				if (items.length === 0) return
 				
-				// 找到最后一个加入的项的索引
-				const lastIndex = this.cartList.findLastIndex(i => i.productId === goods.productId)
+				// 找到最后一个加入的项的索引（从后往前遍历，兼容不支持 findLastIndex 的旧内核）
+				let lastIndex = -1
+				for (let i = this.cartList.length - 1; i >= 0; i--) {
+					if (this.cartList[i].productId === goods.productId) {
+						lastIndex = i
+						break
+					}
+				}
 				if (lastIndex < 0) return
 				
 				const item = this.cartList[lastIndex]
@@ -559,8 +608,8 @@
 				} else {
 					this.cartList.splice(lastIndex, 1)
 				}
-				// 同步到本地存储
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 同步到本地存储（防抖）
+				this.persistCart()
 			},
  
  			// 打开规格弹窗
@@ -658,8 +707,8 @@
 					})
 				}
 				
-				// 同步到本地存储
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 同步到本地存储（防抖）
+				this.persistCart()
 				
 				this.closeSpecPopup()
 			},
@@ -682,8 +731,8 @@
 				if (idx < 0) return
 				const item = this.cartList[idx]
 				item.count > 1 ? item.count-- : this.cartList.splice(idx, 1)
-				// 同步到本地存储
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 同步到本地存储（防抖）
+				this.persistCart()
 			},
  
 			addCart(goods, spec, specText) {
@@ -703,8 +752,8 @@
 						count: 1
 					})
 				}
-				// 同步到本地存储
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 同步到本地存储（防抖）
+				this.persistCart()
 			},
  
  			// 跳转到商品详情
@@ -726,24 +775,33 @@
  				setTimeout(() => this.isClicking = false, 500)
  			},
  
- 			scrollSidebar(index) {
- 				const h = 90, vh = 400
- 				const pos = index * h
- 				this.sidebarScrollTop = pos > vh / 2 ? pos - vh / 2 : 0
- 			},
+			scrollSidebar(index) {
+				// 优先使用 calcSectionTops 实测的高度，兜底 90 / 400
+				const h = this.sidebarItemHeight || 90
+				const vh = this.sidebarHeight || 400
+				const pos = index * h
+				const target = pos > vh / 2 ? pos - vh / 2 : 0
+				// 相同的目标值不重复赋值，避免 scroll-view 动画抖动
+				if (Math.abs(target - this.sidebarScrollTop) < 1) return
+				this.sidebarScrollTop = target
+			},
  
- 			onGoodsScroll(e) {
- 				if (this.isClicking) return
- 				const top = e.detail.scrollTop
- 				let curr = 0
- 				for (let i = 0; i < this.sectionTops.length; i++) {
- 					if (top >= this.sectionTops[i] - 50) curr = i
- 				}
- 				if (curr !== this.activeCat) {
- 					this.activeCat = curr
- 					this.scrollSidebar(curr)
- 				}
- 			},
+			onGoodsScroll(e) {
+				if (this.isClicking) return
+				// 节流：滚动回调高频触发，80ms 内只处理一次
+				const now = Date.now()
+				if (now - (this._lastScrollTs || 0) < 80) return
+				this._lastScrollTs = now
+				const top = e.detail.scrollTop
+				let curr = 0
+				for (let i = 0; i < this.sectionTops.length; i++) {
+					if (top >= this.sectionTops[i] - 50) curr = i
+				}
+				if (curr !== this.activeCat) {
+					this.activeCat = curr
+					this.scrollSidebar(curr)
+				}
+			},
  
 			increaseCartItem(index) {
 				if (!this.isBusinessOpen) {
@@ -751,8 +809,8 @@
 					return
 				}
 				this.cartList[index].count++
-				// 同步到本地存储
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 同步到本地存储（防抖）
+				this.persistCart()
 			},
 
 			decreaseCartItem(index) {
@@ -765,8 +823,8 @@
 				if (this.cartList.length === 0) {
 					this.showCart = false
 				}
-				// 同步到本地存储
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 同步到本地存储（防抖）
+				this.persistCart()
 			},
  
 			clearCart() {
@@ -777,8 +835,8 @@
 						if (res.confirm) {
 							this.cartList = []
 							this.showCart = false
-							// 同步到本地存储
-							uni.setStorageSync('cartList_' + this.storeId, [])
+							// 清空立即落盘
+							this.flushCart()
 						}
 					}
 				})
@@ -790,7 +848,8 @@
 					return
 				}
 				if (!this.canSubmit) return
-				uni.setStorageSync('cartList_' + this.storeId, this.cartList)
+				// 跳转结算前立即落盘，保证 confirm 页能读到最新购物车
+				this.flushCart()
 				uni.setStorageSync('storeInfo_' + this.storeId, this.storeInfo)
 				uni.navigateTo({
 					url: `/pages/order/confirm?storeId=${this.storeInfo.id}&total=${this.cartPrice}`
@@ -830,34 +889,72 @@
  				})
  			},
  
- 			async getStoreDetail(storeId) {
+			async getStoreDetail(storeId) {
+				this.loadError = ''
 				try {
  					const { result } = await this.$request.post(this.$apis.index.storeDetail, { storeId })
- 					this.storeInfo = { ...this.storeInfo, ...result.storeInfo }
- 					this.categories = result.categories || []
- 					this.calcNoticeDuration()
- 					setTimeout(() => this.calcSectionTops(), 100)
+					if (!result || !result.storeInfo) {
+						throw new Error('门店数据为空')
+					}
+					this.storeInfo = { ...this.storeInfo, ...result.storeInfo }
+					this.categories = result.categories || []
+					this.calcNoticeDuration()
+					this.calcSectionTops()
 				} catch (e) {
 					console.error('获取门店详情失败', e)
+					this.loadError = '门店信息加载失败，请检查网络后重试'
 				} finally {
 					// 数据加载完成后关闭骨架屏
 					this.pageLoading = false
 				}
  			},
- 		}
- 	}
+
+			retryLoad() {
+				if (!this.storeId) return
+				this.loadError = ''
+				this.pageLoading = true
+				this.getStoreDetail(this.storeId)
+			},
+		}
+	}
  </script>
  
  <style lang="scss" scoped>
  	$primary: $app-primary;
  
- 	.store-page {
- 		height: 100vh;
- 		display: flex;
- 		flex-direction: column;
- 		background: $app-bg;
- 		padding-bottom: calc(100rpx + env(safe-area-inset-bottom));
- 	}
+	.store-error {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 120rpx 60rpx;
+		.error-text {
+			font-size: 28rpx;
+			color: #8a8f99;
+			text-align: center;
+			line-height: 1.6;
+		}
+		.error-retry {
+			margin-top: 36rpx;
+			padding: 0 56rpx;
+			height: 72rpx;
+			line-height: 72rpx;
+			border-radius: 999rpx;
+			background: $primary;
+			color: #fff;
+			font-size: 28rpx;
+			border: none;
+		}
+	}
+
+	.store-page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		background: $app-bg;
+		padding-bottom: calc(100rpx + env(safe-area-inset-bottom));
+	}
  
  	.store-header {
  		flex-shrink: 0;

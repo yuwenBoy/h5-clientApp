@@ -122,7 +122,7 @@
           </view>
         </view>
         <scroll-view scroll-y class="cart-list">
-          <view class="cart-item" v-for="(item, index) in cartList" :key="index">
+          <view class="cart-item" v-for="(item, index) in cartList" :key="(item.productId || '') + '_' + (item.specId || item.specText || index)">
             <image :src="item.img || $utils.GOODS_IMAGE_PLACEHOLDER" class="item-img" mode="aspectFill" @error="item.img = $utils.GOODS_IMAGE_PLACEHOLDER" />
             <view class="item-info">
               <text class="item-name">{{ item.name }}</text>
@@ -187,7 +187,9 @@ export default {
   },
    computed: {
     images() {
-      return this.goods.images && this.goods.images.length > 0 ? this.goods.images : [this.goods.image]
+      const list = (this.goods.images || []).filter(Boolean)
+      if (list.length > 0) return list
+      return [this.goods.image || this.$utils.GOODS_IMAGE_PLACEHOLDER]
     },
     selectedSpecText() {
       let arr = []
@@ -243,23 +245,11 @@ export default {
       return '去结算'
     }
   },
-   mounted() {
-     console.log('mounted执行了，goodsId:', this.goodsId)
-     // 如果goodsId不存在，尝试从路由参数中获取
-     if (!this.goodsId) {
-       this.goodsId = this.$Route.query.id
-       console.log('从路由参数中获取goodsId:', this.goodsId)
-     }
-     if (this.goodsId) {
-       this.getGoodsDetail()
-     }
-   },
-   
    onLoad(options) {
-     console.log('onLoad执行了，options:', options)
-     this.goodsId = options.id
+     // 统一在 onLoad 取参并拉取详情，避免 onShow 时 goods.storeId 尚未就绪
+     this.goodsId = (options && options.id) || this.$Route.query.id
      // 接收从门店详情页传递过来的商品信息
-     if (options.goodsInfo) {
+     if (options && options.goodsInfo) {
        try {
          const goodsInfo = JSON.parse(options.goodsInfo)
          // 保存商品信息，用于后续处理
@@ -268,13 +258,25 @@ export default {
          console.error('解析商品信息失败:', error)
        }
      }
+     if (this.goodsId) {
+       this.getGoodsDetail()
+     }
    },
    
   onShow() {
-    // 商品归属门店确定后，同步该店的购物车与门店信息
+    // 首次进入由 onLoad 拉取；从其他页面返回时只同步购物车
+    if (!this.goods.id) {
+      if (!this.loading && this.goodsId) this.getGoodsDetail()
+      return
+    }
     this.syncStoreAndCart()
-    if (this.goodsId) {
-      this.checkCartStatus()
+    this.checkCartStatus()
+  },
+
+  onUnload() {
+    if (this._animTimer) {
+      clearTimeout(this._animTimer)
+      this._animTimer = null
     }
   },
    methods: {
@@ -367,33 +369,6 @@ export default {
          
          // 处理动态属性
          const dynamicAttributes = result.dynamicAttributes || []
-         console.log('dynamicAttributes:', JSON.stringify(dynamicAttributes, null, 2))
-         
-         // 找到口味属性并打印详细信息
-         const tasteAttr = dynamicAttributes.find(attr => attr.attributeName === '口味')
-         if (tasteAttr) {
-           console.log('口味属性:', JSON.stringify(tasteAttr, null, 2))
-           console.log('口味value:', tasteAttr.value)
-           console.log('口味values:', JSON.stringify(tasteAttr.values, null, 2))
-         }
-         
-         // 找到菜系属性并打印详细信息
-         const cuisineAttr = dynamicAttributes.find(attr => attr.attributeName === '菜系')
-         if (cuisineAttr) {
-           console.log('菜系属性:', JSON.stringify(cuisineAttr, null, 2))
-           console.log('菜系value:', cuisineAttr.value)
-           console.log('菜系values:', JSON.stringify(cuisineAttr.values, null, 2))
-         }
-         
-         // 找到主料/辅料属性并打印详细信息
-         const mainAttr = dynamicAttributes.find(attr => attr.attributeName === '主料')
-         if (mainAttr) {
-           console.log('主料属性:', JSON.stringify(mainAttr, null, 2))
-         }
-         const subAttr = dynamicAttributes.find(attr => attr.attributeName === '辅料')
-         if (subAttr) {
-           console.log('辅料属性:', JSON.stringify(subAttr, null, 2))
-         }
          this.processDynamicAttributes(dynamicAttributes)
 
          // 商品归属门店已确定，同步该门店的购物车缓存并拉取门店实时状态
@@ -851,15 +826,16 @@ export default {
       }
     },
      
-     // 触发加入购物车动画
+     // 触发加入购物车动画（只用 transform + opacity，避免触发布局重排）
      triggerAddCartAnimation() {
-          // 显示动画元素
+          if (this._animTimer) {
+            clearTimeout(this._animTimer)
+            this._animTimer = null
+          }
           this.showAddCartAnimation = true
-          
-          // 设置动画样式
           this.animationStyle = {
             position: 'fixed',
-            top: '50%',
+            top: '45%',
             left: '50%',
             width: '50px',
             height: '50px',
@@ -868,26 +844,25 @@ export default {
             backgroundPosition: 'center',
             borderRadius: '50%',
             zIndex: '9999',
-            transform: 'translate(-50%, -50%)',
-            transition: 'all 0.8s cubic-bezier(0.215, 0.61, 0.355, 1)'
+            opacity: '1',
+            transform: 'translate(-50%, -50%) scale(1)',
+            transition: 'transform 0.55s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.55s ease',
+            willChange: 'transform, opacity'
           }
-          
-          // 延迟设置最终位置（模拟飞行效果）
-          setTimeout(() => {
-            this.animationStyle = {
-              ...this.animationStyle,
-              top: '90%',
-              left: '70rpx',
-              width: '30px',
-              height: '30px',
-              opacity: '0'
-            }
-          }, 100)
-          
-          // 动画结束后隐藏元素
-          setTimeout(() => {
+          // 下一帧再改目标值，确保浏览器先渲染起始状态
+          this.$nextTick(() => {
+            setTimeout(() => {
+              this.animationStyle = {
+                ...this.animationStyle,
+                transform: 'translate(-36vw, 45vh) scale(0.5)',
+                opacity: '0'
+              }
+            }, 20)
+          })
+          this._animTimer = setTimeout(() => {
             this.showAddCartAnimation = false
-          }, 900)
+            this._animTimer = null
+          }, 600)
         },
      
      getSelectedSpecId() {

@@ -32,8 +32,8 @@
 
 					<scroll-view class="category-scroll" scroll-x="true" scroll-with-animation>
 						<view class="category-nav">
-							<view class="category-item" v-for="(item, index) in categoryList" :key="index" @click="categoryClick(item)">
-								<image class="category-icon" :src="item.icon" mode="aspectFill" />
+							<view class="category-item" v-for="(item, index) in categoryList" :key="item.id || index" @click="categoryClick(item)">
+								<image class="category-icon" :src="item.icon" mode="aspectFill" :lazy-load="true" />
 								<text class="category-name">{{ item.name }}</text>
 							</view>
 						</view>
@@ -75,8 +75,8 @@
 									<!-- 左侧图片 -->
 									<view class="store-card-image-wrap">
 										<image class="store-image"
-											:src="(store.avatarImg ? $utils.processImageUrl(store.avatarImg) : $utils.processImageUrl('http://image.jxxqz.com:3001/fc57d5031095495fae039977ec738d01.jpeg'))"
-											mode="aspectFill" />
+											:src="(!store._avatarError && store.avatarImg) ? $utils.processImageUrl(store.avatarImg) : '/static/logo.png'"
+											mode="aspectFill" :lazy-load="true" @error="$set(store, '_avatarError', true)" />
 									</view>
 									<!-- 右侧信息 -->
 									<view class="store-card-info">
@@ -112,7 +112,7 @@
 									v-if="storeViewMode === 'detail' && storeProducts[store.id] && storeProducts[store.id].length">
 										<view class="store-goods-item" v-for="goods in storeProducts[store.id]" :key="goods.productId"
 											@click.stop="toStoreDetail(store)">
-											<image class="store-goods-img" :src="$utils.processImageUrl(goods.img)" mode="aspectFill" />
+											<image class="store-goods-img" :src="$utils.processImageUrl(goods.img) || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" :lazy-load="true" />
 											<text class="store-goods-name">{{ goods.name }}</text>
 											<view class="store-goods-bottom">
 												<text class="store-goods-price">¥{{ goods.defaultSpec ? goods.defaultSpec.price : goods.original }}</text>
@@ -153,6 +153,14 @@ function extractCityKey(text) {
 	if (m) return m[1];
 	return s.replace(/(特别行政区|自治区|自治州|地区|盟|市|县|区)$/, '').trim();
 }
+
+// 本地内联占位图：接口数据回来前使用，避免依赖外网 picsum 造成首屏卡顿/裂图
+const BANNER_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="750" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset="1" stop-color="#ff5d3a"/></linearGradient></defs><rect width="750" height="300" fill="url(#g)"/></svg>'
+);
+const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="28" fill="#fff1eb"/><circle cx="60" cy="60" r="22" fill="#ffb59f"/></svg>'
+);
  
  export default {
  	mixins: [MescrollMixin],
@@ -164,18 +172,18 @@ function extractCityKey(text) {
 			latitude: null,
 			longitude: null,
 			bannerList: [
-				{ image: "https://picsum.photos/750/300?random=1" },
-				{ image: "https://picsum.photos/750/300?random=2" }
+				{ image: BANNER_PLACEHOLDER },
+				{ image: BANNER_PLACEHOLDER }
 			],
 			categoryList: [
-				{ id: 1, name: "美食", icon: "https://picsum.photos/120/120?random=1" },
-				{ id: 2, name: "超市", icon: "https://picsum.photos/120/120?random=2" },
-				{ id: 3, name: "鲜花", icon: "https://picsum.photos/120/120?random=3" },
-				{ id: 4, name: "药品", icon: "https://picsum.photos/120/120?random=4" },
-				{ id: 5, name: "跑腿", icon: "https://picsum.photos/120/120?random=5" },
-				{ id: 6, name: "水果", icon: "https://picsum.photos/120/120?random=6" },
-				{ id: 7, name: "奶茶", icon: "https://picsum.photos/120/120?random=7" },
-				{ id: 8, name: "更多", icon: "https://picsum.photos/120/120?random=8" }
+				{ id: 1, name: "美食", icon: ICON_PLACEHOLDER },
+				{ id: 2, name: "超市", icon: ICON_PLACEHOLDER },
+				{ id: 3, name: "鲜花", icon: ICON_PLACEHOLDER },
+				{ id: 4, name: "药品", icon: ICON_PLACEHOLDER },
+				{ id: 5, name: "跑腿", icon: ICON_PLACEHOLDER },
+				{ id: 6, name: "水果", icon: ICON_PLACEHOLDER },
+				{ id: 7, name: "奶茶", icon: ICON_PLACEHOLDER },
+				{ id: 8, name: "更多", icon: ICON_PLACEHOLDER }
 			],
 			categoryTabs: [], // 经营范围二级分类
 			activeCategoryId: 0, // 当前选中的分类（0=全部）
@@ -266,7 +274,7 @@ function extractCityKey(text) {
 				}, 1000);
 				
 				this.locationTimeout = setTimeout(() => {
-					console.log('定位超时，使用兜底位置');
+					console.warn('定位超时，使用兜底位置');
 					this.locationProcessComplete();
 				}, 8000);
 				
@@ -984,7 +992,14 @@ function extractCityKey(text) {
 		},
 		// 记录横向滚动的实际位置，避免手动滑动后与绑定值不同步
 		onTabScroll(e) {
-			this.tabScrollLeft = e.detail.scrollLeft;
+			// 节流：横向滚动回调高频触发，避免每帧回写 scroll-left 造成回弹抖动
+			const now = Date.now();
+			if (now - (this._lastTabScrollTs || 0) < 100) return;
+			this._lastTabScrollTs = now;
+			const left = e.detail.scrollLeft;
+			if (Math.abs(left - this.tabScrollLeft) > 1) {
+				this.tabScrollLeft = left;
+			}
 		},
 		scrollTabIntoView(index) {
 			this.$nextTick(() => {
