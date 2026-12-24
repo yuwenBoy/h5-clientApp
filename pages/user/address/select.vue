@@ -34,7 +34,11 @@
 				<view class="location-item" @click="selectLocation">
 					<image class="location-icon" src="/static/img/local-icon.png" mode="widthFix" />
 					<text class="location-name">{{ currentLocation }}</text>
+					<text class="location-approx" v-if="isApproxLocation">大致位置</text>
 					<text class="re-locate" @click.stop="reLocate">{{ currentLocation === '定位中...' ? '' : '重新定位' }}</text>
+				</view>
+				<view class="location-tip" v-if="isApproxLocation">
+					未获取到精确定位（GPS），以上为 IP 大致位置，可能与实际位置不同，可点「重新定位」或在上方搜索具体地址
 				</view>
 			</view>
 
@@ -170,6 +174,7 @@
 				currentLocation: '定位中...',
 				currentLat: null,
 				currentLng: null,
+				isApproxLocation: false, // 是否为 IP 大致位置（非 GPS 精确定位）
 				addressList: [],
 				startX: 0,
 				startY: 0,
@@ -452,23 +457,25 @@
 				this.searchResults = [];
 			},
 
-			getCurrentLocation() {
-				this.currentLocation = '定位中...';
-				this.currentLat = null;
-				this.currentLng = null;
-				uni.getLocation({
-					type: 'gcj02',
-					success: (res) => {
-						this.currentLat = res.latitude;
-						this.currentLng = res.longitude;
-						this.getIpLocation(res.latitude, res.longitude);
-					},
-					fail: () => {
-						// GPS 不可用：走真实 IP 定位，不伪造坐标（伪造会让距离全部算错）
-						this.getIpLocation();
-					}
-				});
-			},
+		getCurrentLocation() {
+			this.currentLocation = '定位中...';
+			this.currentLat = null;
+			this.currentLng = null;
+			uni.getLocation({
+				type: 'gcj02',
+				success: (res) => {
+					this.currentLat = res.latitude;
+					this.currentLng = res.longitude;
+					this.isApproxLocation = false;
+					this.getIpLocation(res.latitude, res.longitude);
+				},
+				fail: () => {
+					// GPS 不可用：走真实 IP 定位，不伪造坐标（伪造会让距离全部算错）
+					this.isApproxLocation = true;
+					this.getIpLocation();
+				}
+			});
+		},
       getIpLocation(latitude, longitude) {
 				this.currentLat = latitude != null ? latitude : null;
 				this.currentLng = longitude != null ? longitude : null;
@@ -483,6 +490,8 @@
 						if (res.result.latitude != null) this.currentLat = parseFloat(res.result.latitude);
 						if (res.result.longitude != null) this.currentLng = parseFloat(res.result.longitude);
 						this.currentLocation = res.result.address || '定位成功';
+						// 后端返回的定位精度：GPS 精确 / IP 大致
+						if (res.result.precise === false) this.isApproxLocation = true;
 						// 提取城市信息（假设接口返回的 address 包含城市）
 						if (res.result.city) {
 							this.currentCity = res.result.city;
@@ -825,11 +834,31 @@
 				margin-left: 12rpx;
 			}
 
+			.location-approx {
+				flex-shrink: 0;
+				margin-left: 8rpx;
+				padding: 2rpx 10rpx;
+				font-size: 20rpx;
+				color: #ff9500;
+				background: rgba(255, 149, 0, 0.1);
+				border-radius: 6rpx;
+			}
+
 			.re-locate {
 				font-size: 28rpx;
 				color: #ff5d3a;
 				font-weight: 600;
 			}
+		}
+
+		.location-tip {
+			margin-top: 4rpx;
+			padding: 12rpx 16rpx;
+			font-size: 22rpx;
+			line-height: 34rpx;
+			color: #b08a4a;
+			background: rgba(255, 149, 0, 0.08);
+			border-radius: 12rpx;
 		}
 
 	}

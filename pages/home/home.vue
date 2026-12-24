@@ -8,9 +8,9 @@
  					<text class="placeholder">搜索商品</text>
  				</view>
  			</view>
- 			<mescroll-uni ref="mescrollRef" @init="mescrollInit" @down="downCallback" @up="upCallback" :top="'auto'"
- 				:height="'auto'" :fixed="false" :auto="false">
- 				<view class="scroll-content">
+			<mescroll-uni ref="mescrollRef" @init="mescrollInit" @down="downCallback" @up="upCallback" :top="'auto'"
+				:height="'auto'" :fixed="false" :auto="false" :up="{ empty: { use: false } }">
+ 				<view class="scroll-content" :style="{ minHeight: scrollContentMinHeight ? scrollContentMinHeight + 'px' : '' }">
  					<view class="location-bar" :class="{ 'locating': isLocating }" @click="chooseLocation">
 						<image class="location-icon" src="/static/img/local-icon.png" mode="widthFix" />
 						<view class="location-content">
@@ -30,34 +30,48 @@
  						</swiper-item>
  					</swiper>
 
- 					<scroll-view class="category-scroll" scroll-x="true" scroll-with-animation>
- 						<view class="category-nav">
- 							<view class="category-item" v-for="(item, index) in categoryList" :key="index" @click="categoryClick(item)">
+					<scroll-view class="category-scroll" scroll-x="true" scroll-with-animation>
+						<view class="category-nav">
+							<view class="category-item" v-for="(item, index) in categoryList" :key="index" @click="categoryClick(item)">
 								<image class="category-icon" :src="item.icon" mode="aspectFill" />
 								<text class="category-name">{{ item.name }}</text>
 							</view>
 						</view>
 					</scroll-view>
- 			
- 					<view class="store-section">
-						<view class="section-header">
-							<view class="section-title-bar"></view>
-							<text class="section-title">附近商家</text>
-							<view class="section-title-bar"></view>
-						</view>
-						<!-- 经营范围分类筛选 tab -->
-						<scroll-view class="filter-tab-scroll" scroll-x="true" scroll-with-animation>
+
+					<!-- 经营范围分类筛选 tab：粘性定位到搜索栏下方，点击自动滑动居中 -->
+					<view class="category-tab-sticky">
+						<scroll-view class="filter-tab-scroll" scroll-x="true" :scroll-left="tabScrollLeft"
+							scroll-with-animation @scroll="onTabScroll">
 							<view class="filter-tab-nav">
-								<view class="filter-tab-item" :class="{ active: activeCategoryId === 0 }" @click="onCategoryTabClick(0)">全部</view>
+								<view class="filter-tab-item" :class="{ active: activeCategoryId === 0 }" @click="onCategoryTabClick(0, 0)">全部</view>
 								<view class="filter-tab-item" v-for="(item, index) in categoryTabs" :key="item.id"
-									:class="{ active: activeCategoryId === item.id }" @click="onCategoryTabClick(item.id)">
+									:class="{ active: activeCategoryId === item.id }" @click="onCategoryTabClick(item.id, index + 1)">
 									{{ item.name }}
 								</view>
 							</view>
 						</scroll-view>
+						<!-- 门店列表样式切换：精简卡片 ↔ 带商品预览卡片 -->
+						<view class="view-toggle-btn" @click.stop="toggleStoreView">
+							<view class="toggle-icon toggle-icon-grid" v-if="storeViewMode === 'detail'">
+								<view class="toggle-cell"></view>
+								<view class="toggle-cell"></view>
+								<view class="toggle-cell"></view>
+								<view class="toggle-cell"></view>
+							</view>
+							<view class="toggle-icon toggle-icon-list" v-else>
+								<view class="toggle-line"></view>
+								<view class="toggle-line"></view>
+								<view class="toggle-line"></view>
+							</view>
+						</view>
+					</view>
+			
+					<view class="store-section">
 						<view class="store-list-wrapper">
 							<view class="store-list" v-if="storeList.length > 0">
-								<view class="store-card" v-for="(store, index) in storeList" :key="store.id" @click="toStoreDetail(store)">
+								<view class="store-card" :class="storeViewMode === 'detail' ? 'store-card-detail' : 'store-card-simple'"
+									v-for="(store, index) in storeList" :key="store.id" @click="toStoreDetail(store)">
 									<!-- 左侧图片 -->
 									<view class="store-card-image-wrap">
 										<image class="store-image"
@@ -90,6 +104,19 @@
 												<text class="meta-item">{{ store.distanceText || '未知' }}</text>
 												<text class="meta-divider">·</text>
 												<text class="meta-item highlight">{{ store.delivery_time || 30}}分钟</text>
+											</view>
+										</view>
+									</view>
+								<!-- 展开样式：门店热销商品预览 -->
+								<view class="store-goods-row"
+									v-if="storeViewMode === 'detail' && storeProducts[store.id] && storeProducts[store.id].length">
+										<view class="store-goods-item" v-for="goods in storeProducts[store.id]" :key="goods.productId"
+											@click.stop="toStoreDetail(store)">
+											<image class="store-goods-img" :src="$utils.processImageUrl(goods.img)" mode="aspectFill" />
+											<text class="store-goods-name">{{ goods.name }}</text>
+											<view class="store-goods-bottom">
+												<text class="store-goods-price">¥{{ goods.defaultSpec ? goods.defaultSpec.price : goods.original }}</text>
+												<view class="store-goods-add">+</view>
 											</view>
 										</view>
 									</view>
@@ -152,6 +179,11 @@ function extractCityKey(text) {
 			],
 			categoryTabs: [], // 经营范围二级分类
 			activeCategoryId: 0, // 当前选中的分类（0=全部）
+			tabScrollLeft: 0, // 分类 tab 横向滚动位置
+			scrollContentMinHeight: 0, // 保证短列表也有足够滚动距离，使 tab 能贴到搜索栏下方
+			pendingScrollToTab: false, // 分类切换后需把 tab 吸附到搜索栏下方
+			storeProducts: {}, // 门店商品预览缓存（storeId -> goods[]）
+			storeViewMode: 'detail', // 门店卡片样式：detail=带商品预览 / simple=精简卡片
 			storeList: [],
 			isLoaded: false,
 			isLocating: false,
@@ -438,11 +470,12 @@ function extractCityKey(text) {
 					const lng = res.longitude;
 					this.getAddressByLocation(lat, lng);
 				},
-				fail: (err) => {
-					console.error("uni.getLocation失败:", err);
-					// GPS不可用：走真正的IP定位；不要伪造GPS坐标，否则地址和门店距离都是按假坐标算的
-					this.tryIpLocation();
-				}
+			fail: (err) => {
+				// H5 无定位权限/非安全上下文属常见情况，走 IP 定位兜底即可，不作为报错输出
+				console.warn('uni.getLocation不可用，改用IP定位:', (err && (err.errMsg || err.message)) || 'denied');
+				// GPS不可用：走真正的IP定位；不要伪造GPS坐标，否则地址和门店距离都是按假坐标算的
+				this.tryIpLocation();
+			}
 			});
 		},
 		
@@ -864,6 +897,16 @@ function extractCityKey(text) {
 				// 前端已按范围过滤，用过滤后的数量结束分页
 				const endTotal = page.num === 1 ? visible.length : this.storeList.length;
 				this.mescroll.endSuccess(visible.length, endTotal);
+				if (this.storeList.length <= 30) this.loadStoreProducts();
+				// 列表重建后内容高度变化，补足滚动高度并确认 tab 栏吸附在搜索栏下方
+				if (page.num === 1) {
+					this.ensureScrollableHeight(() => {
+						if (this.pendingScrollToTab) {
+							this.pendingScrollToTab = false;
+							this.scrollToCategoryTab();
+						}
+					});
+				}
 			}).catch(() => {
 				// 丢弃过期响应：已有更新的请求发出
 				if (reqSeq !== this._storeReqSeq) return;
@@ -881,15 +924,118 @@ function extractCityKey(text) {
 				this.categoryTabs = Array.isArray(arr) ? arr : [];
 			}).catch(() => {});
 		},
-		// 切换分类筛选
-		onCategoryTabClick(categoryId) {
-			if (this.activeCategoryId === categoryId) return;
-			this.activeCategoryId = categoryId;
-			// 重置列表并重新加载第一页
-			this.storeList = [];
-			this.isLoaded = false;
-			this._storeReqKey = null;
-			this.mescroll.resetUpScroll();
+		// 切换分类筛选：把 tab 滚到搜索栏下方并自动滑动居中，再刷新门店列表
+		onCategoryTabClick(categoryId, index) {
+			this.scrollTabIntoView(index);
+			if (this.activeCategoryId !== categoryId) {
+				this.activeCategoryId = categoryId;
+				this.pendingScrollToTab = true;
+				// 先补足滚动高度并把 tab 滚到搜索栏下方，再清空列表
+				this.ensureScrollableHeight(() => this.scrollToCategoryTab());
+				this.storeList = [];
+				this.isLoaded = false;
+				this._storeReqKey = null;
+				this.mescroll.resetUpScroll();
+			} else {
+				this.ensureScrollableHeight(() => this.scrollToCategoryTab());
+			}
+		},
+		// 保证滚动内容至少能滚动「tab 初始位置到搜索栏底部」的距离，
+		// 否则分类结果只有一两条门店时，滚动条到底也无法让 tab 贴住搜索栏
+		ensureScrollableHeight(callback) {
+			this.$nextTick(() => {
+				if (!this.mescroll) {
+					if (callback) callback();
+					return;
+				}
+				const query = uni.createSelectorQuery();
+				query.select('.mescroll-uni').boundingClientRect();
+				query.select('.category-tab-sticky').boundingClientRect();
+				query.exec(([scrollRect, tabRect]) => {
+					if (scrollRect && tabRect) {
+						// tab 未吸附时：scrollTop + (tab.top - scroll.top) = tab 相对内容顶部的初始偏移
+						// tab 已吸附时：该值 = 当前 scrollTop（已不小于初始偏移）
+						const neededScroll = this.mescroll.getScrollTop() + (tabRect.top - scrollRect.top);
+						const minHeight = Math.ceil(scrollRect.height + neededScroll + 2);
+						if (minHeight > this.scrollContentMinHeight) {
+							this.scrollContentMinHeight = minHeight;
+						}
+					}
+					this.$nextTick(() => {
+						if (callback) callback();
+					});
+				});
+			});
+		},
+		// 点击分类后将内容滚到 tab 栏，使其紧贴搜索栏下方
+		scrollToCategoryTab() {
+			this.$nextTick(() => {
+				const query = uni.createSelectorQuery();
+				query.select('.search-bar-sticky').boundingClientRect();
+				query.select('.category-tab-sticky').boundingClientRect();
+				query.exec(([searchRect, tabRect]) => {
+					if (!searchRect || !tabRect || !this.mescroll) return;
+					const delta = tabRect.top - searchRect.bottom;
+					if (delta > 1) {
+						this.mescroll.scrollTo(this.mescroll.getScrollTop() + delta, 0);
+					}
+				});
+			});
+		},
+		// 记录横向滚动的实际位置，避免手动滑动后与绑定值不同步
+		onTabScroll(e) {
+			this.tabScrollLeft = e.detail.scrollLeft;
+		},
+		scrollTabIntoView(index) {
+			this.$nextTick(() => {
+				const query = uni.createSelectorQuery();
+				query.select('.filter-tab-scroll').boundingClientRect();
+				query.selectAll('.filter-tab-item').boundingClientRect();
+				query.exec(([container, items]) => {
+					if (!container || !items || !items[index]) return;
+					const first = items[0];
+					const item = items[index];
+					const last = items[items.length - 1];
+					// 以第一个 tab 为原点计算绝对偏移，不受当前横向滚动位置影响
+					const itemOffset = item.left - first.left;
+					const contentWidth = last.right - first.left;
+					const target = itemOffset - (container.width - item.width) / 2;
+					const maxScroll = Math.max(0, contentWidth + uni.upx2px(24) - container.width);
+					const next = Math.max(0, Math.min(target, maxScroll));
+					// 与当前位置一致时微调 1px，确保 scroll-view 重新触发滚动
+					this.tabScrollLeft = Math.abs(next - this.tabScrollLeft) < 1
+						? Math.max(0, next + (next < maxScroll ? 1 : -1))
+						: next;
+				});
+			});
+		},
+		// 展开样式按需加载门店商品预览
+		// 切换门店卡片样式：精简卡片 ↔ 带商品预览卡片
+		toggleStoreView() {
+			this.storeViewMode = this.storeViewMode === 'detail' ? 'simple' : 'detail';
+			// 切回展开样式时补拉未加载的商品预览
+			if (this.storeViewMode === 'detail' && this.storeList.length > 0) {
+				this.loadStoreProducts();
+			}
+		},
+		loadStoreProducts() {
+			const pending = this.storeList.filter(store => !this.storeProducts[store.id]);
+			// 限制并发与总量，避免一次发起过多详情请求
+			const batch = pending.slice(0, 6);
+			batch.forEach(store => {
+				this.$request.post(this.$apis.index.storeDetail, { storeId: store.id }).then(res => {
+					const categories = (res && res.result && res.result.categories) || [];
+					const goods = [];
+					categories.forEach(group => {
+						(group.goods || []).forEach(g => {
+							if (goods.length < 4) goods.push(g);
+						});
+					});
+					this.$set(this.storeProducts, store.id, goods);
+				}).catch(() => {
+					this.$set(this.storeProducts, store.id, []);
+				});
+			});
 		},
  		categoryClick(item) { uni.navigateTo({ url: `/pages/home/category?id=${item.id}&name=${item.name}` }); },
  		toStoreDetail(store) {
@@ -900,15 +1046,23 @@ function extractCityKey(text) {
  </script>
  
  <style lang="scss" scoped>
- 	.home-page {
- 		min-height: 100vh;
- 		background: $app-bg;
- 	}
- 	.search-bar-sticky {
- 		position: sticky;
- 		top: 0;
- 		z-index: 999;
- 		padding: 20rpx 24rpx 16rpx;
+	.home-page {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		overflow: hidden;
+		background: $app-bg;
+	}
+	::v-deep .mescroll-uni-warp {
+		flex: 1;
+		min-height: 0;
+		height: auto;
+	}
+	.search-bar-sticky {
+		position: relative;
+		flex-shrink: 0;
+		z-index: 999;
+		padding: 20rpx 24rpx 16rpx;
  		background: rgba(255, 255, 255, 0.96);
  		backdrop-filter: blur(12px);
  		.search-box {
@@ -1033,62 +1187,106 @@ function extractCityKey(text) {
  			}
  		}
  	}
-	.store-section {
-		margin-top: 12rpx;
+	// 分类 tab：粘性吸附在搜索栏下方，横向平铺文字 + 右侧全部分类入口
+	.category-tab-sticky {
+		position: sticky;
+		top: 0;
+		z-index: 900;
+		display: flex;
+		align-items: center;
+		height: 88rpx;
+		background: #fff;
+		border-bottom: 1rpx solid $app-line;
 		.filter-tab-scroll {
-			background: transparent;
+			flex: 1;
+			min-width: 0;
+			width: 100%;
+			height: 88rpx;
 			white-space: nowrap;
 		}
 		.filter-tab-nav {
 			display: flex;
-			padding: 4rpx 24rpx 16rpx;
+			align-items: center;
+			height: 88rpx;
+			padding: 0 24rpx;
 			.filter-tab-item {
+				position: relative;
 				flex-shrink: 0;
-				margin-right: 16rpx;
-				padding: 10rpx 30rpx;
-				font-size: 26rpx;
-				color: $app-text-secondary;
-				background: #fff;
-				border-radius: 30rpx;
-				border: 2rpx solid $app-line;
+				margin-right: 44rpx;
+				height: 88rpx;
+				display: flex;
+				align-items: center;
+				font-size: 28rpx;
+				color: $app-text;
+				font-weight: 500;
+				white-space: nowrap;
 				&.active {
-					color: #fff;
-					background: $app-primary;
-					border-color: $app-primary;
-					font-weight: 600;
+					color: $app-primary;
+					&::after {
+						content: '';
+						position: absolute;
+						left: 50%;
+						bottom: 8rpx;
+						transform: translateX(-50%);
+						width: 32rpx;
+						height: 4rpx;
+						border-radius: 2rpx;
+						background: $app-primary;
+					}
 				}
 			}
 		}
-		.section-header {
+		// 门店列表样式切换按钮
+		.view-toggle-btn {
+			flex-shrink: 0;
 			display: flex;
 			align-items: center;
-			justify-content: flex-start;
-			padding: 28rpx 28rpx 20rpx;
-			.section-title-bar {
-				display: none;
+			justify-content: center;
+			width: 72rpx;
+			height: 88rpx;
+			margin-left: 8rpx;
+			border-left: 1rpx solid $app-line;
+			background: #fff;
+			&:active {
+				opacity: 0.6;
 			}
-			.section-title {
-				font-size: 34rpx;
-				font-weight: 700;
-				color: $app-text;
-				position: relative;
-				padding-left: 20rpx;
-				&::before {
-					content: '';
-					position: absolute;
-					left: 0;
-					top: 50%;
-					transform: translateY(-50%);
-					width: 8rpx;
-					height: 30rpx;
-					background: $app-gradient;
-					border-radius: 4rpx;
+			.toggle-icon {
+				display: flex;
+			}
+			// 宫格图标：点击切回带商品预览的展开样式
+			.toggle-icon-grid {
+				flex-wrap: wrap;
+				align-content: space-between;
+				justify-content: space-between;
+				width: 30rpx;
+				height: 30rpx;
+				.toggle-cell {
+					width: 13rpx;
+					height: 13rpx;
+					border-radius: 3rpx;
+					background: $app-text;
+				}
+			}
+			// 列表图标：点击切到精简卡片
+			.toggle-icon-list {
+				flex-direction: column;
+				justify-content: space-between;
+				width: 30rpx;
+				height: 26rpx;
+				.toggle-line {
+					width: 30rpx;
+					height: 5rpx;
+					border-radius: 3rpx;
+					background: $app-text;
 				}
 			}
 		}
- 	}
- 	.store-list {
-		padding: 0;
+	}
+	.store-section {
+		margin-top: 0;
+	}
+	.store-list {
+		padding: 12rpx 0 0;
 		.store-card {
 			display: flex;
 			background: $app-card;
@@ -1104,6 +1302,62 @@ function extractCityKey(text) {
 		}
 		.store-card:last-child {
 			margin-bottom: 0;
+		}
+		// 展开样式：上方门店信息 + 下方横向商品预览
+		.store-card-detail {
+			flex-wrap: wrap;
+			padding-bottom: 20rpx;
+		}
+		.store-goods-row {
+			display: flex;
+			width: 100%;
+			flex-basis: 100%;
+			margin-top: 20rpx;
+			padding-top: 16rpx;
+			border-top: 1rpx solid $app-line;
+			overflow-x: auto;
+			white-space: nowrap;
+		}
+		.store-goods-item {
+			flex-shrink: 0;
+			width: 156rpx;
+			margin-right: 16rpx;
+			.store-goods-img {
+				width: 156rpx;
+				height: 156rpx;
+				border-radius: 10rpx;
+				background: $app-bg;
+			}
+			.store-goods-name {
+				display: block;
+				margin-top: 8rpx;
+				font-size: 22rpx;
+				color: $app-text;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.store-goods-bottom {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-top: 6rpx;
+			}
+			.store-goods-price {
+				font-size: 24rpx;
+				font-weight: 700;
+				color: $app-primary;
+			}
+			.store-goods-add {
+				width: 36rpx;
+				height: 36rpx;
+				border-radius: 50%;
+				background: $app-gradient;
+				color: #fff;
+				font-size: 26rpx;
+				line-height: 36rpx;
+				text-align: center;
+			}
 		}
 		.store-card-image-wrap {
 			position: relative;
