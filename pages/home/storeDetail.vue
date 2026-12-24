@@ -18,9 +18,9 @@
 							<text class="sales">月售{{ storeInfo.monthly_sales || 999 }}</text>
 							<text class="time">{{ storeInfo.delivery_time || 30 }}分钟</text>
 						</view>
-						<view class="business-time" v-if="storeInfo.business_hours">
+						<view class="business-time" v-if="businessHoursSummaryText">
 							<text class="time-label">营业时间：</text>
-							<text class="time-value" :class="{ 'closed': !isBusinessOpen }">{{ storeInfo.business_hours }}</text>
+							<text class="time-value">{{ businessHoursSummaryText }}</text>
 							<text class="status-hint" v-if="!isBusinessOpen">（{{ storeStatusText }}）</text>
 						</view>
  					</view>
@@ -40,7 +40,7 @@
 			<!-- 门店休息提示条（淘宝闪购风格） -->
 			<view class="store-closed-notice" v-if="!isBusinessOpen">
 				<uni-icons type="info-filled" size="14" color="#ff5d3a" />
-				<text class="notice-text">门店{{ isStorePaused ? '休息中' : '已打烊' }}，营业时间 {{ storeInfo.business_hours || '09:00-22:00' }}</text>
+				<text class="notice-text">门店{{ isStorePaused ? '休息中' : '已打烊' }}，营业时间 {{ businessHoursSummaryText }}</text>
 			</view>
 
 		<!-- 3. 点餐Tab -->
@@ -121,53 +121,77 @@
  
  		<!-- 4. 商家Tab -->
  		<view class="tab-content merchant-content" v-show="activeTab === 'merchant'">
- 			<view class="merchant-card">
- 				<view class="merchant-title">
- 					<text class="title-text">商家信息</text>
+ 			<!-- 门店名称、照片、标签 -->
+ 			<view class="merchant-section">
+ 				<view class="merchant-head">
+ 					<text class="merchant-name">{{ storeInfo.name }}</text>
+ 					<view class="dinein-tag">
+ 						<text>堂食店</text>
+ 						<uni-icons type="arrowright" size="10" color="#3aa856" />
+ 					</view>
  				</view>
- 				<view class="info-row">
- 					<text class="label">商家名称</text>
- 					<text class="value">{{ storeInfo.name }}</text>
+
+ 				<view class="merchant-photos" v-if="merchantPhotos.length">
+ 					<view
+ 						v-for="(photo, index) in merchantPhotos"
+ 						:key="index"
+ 						class="photo-card"
+ 						:class="{ 'is-brand': index === 0 && merchantPhotos.length > 1 }"
+ 						@click="previewMerchantPhoto(index)"
+ 					>
+ 						<image class="photo-img" :src="photo.url" mode="aspectFill" :lazy-load="true" />
+ 						<view class="photo-mask"></view>
+ 						<text class="photo-label">{{ photo.label }}</text>
+ 					</view>
  				</view>
- 				<view class="info-row">
- 					<text class="label">营业时间</text>
- 					<text class="value">{{ storeInfo.business_hours || '09:00-22:00' }}</text>
+
+ 				<view class="stat-pills">
+ 					<view class="pill">月售 {{ storeInfo.monthly_sales || 0 }}</view>
+ 					<view class="pill">约 {{ storeInfo.delivery_time || 30 }} 分钟送达</view>
  				</view>
- 				<view class="info-row">
- 					<text class="label">联系电话</text>
- 					<text class="value phone" @click="callPhone(storeInfo.phone)">{{ storeInfo.phone || '400-888-8888' }}</text>
- 				</view>
- 				<view class="info-row">
- 					<text class="label">商家地址</text>
- 					<text class="value">{{ storeInfo.address }}</text>
+
+ 				<view class="service-chips">
+ 					<view v-for="(tag, index) in serviceTags" :key="index" class="service-chip">
+ 						<text>{{ tag }}</text>
+ 						<uni-icons v-if="index === 0" type="arrowright" size="10" color="#9aa0a8" />
+ 					</view>
  				</view>
  			</view>
- 
- 			<view class="merchant-card">
- 				<view class="merchant-title">
- 					<text class="title-text">配送信息</text>
+
+ 			<!-- 地址、营业时间、配送与电话 -->
+ 			<view class="merchant-section contact-section">
+ 				<view class="contact-main">
+ 					<view class="contact-row" @click="openStoreLocation">
+ 						<uni-icons type="location" size="16" color="#8a8f99" class="row-icon" />
+ 						<text class="contact-text">{{ storeInfo.address || '暂无门店地址' }}</text>
+ 						<uni-icons type="arrowright" size="13" color="#b5bac2" />
+ 					</view>
+					<view class="contact-row hours-contact-row">
+						<view class="clock-icon"></view>
+						<text class="hours-label">营业时间</text>
+						<view class="hours-list">
+							<view class="hours-item" v-for="(line, index) in businessHoursLines" :key="index">{{ line }}</view>
+						</view>
+					</view>
+ 					<view class="contact-row">
+ 						<uni-icons type="navigate-filled" size="14" color="#8a8f99" class="row-icon" />
+ 						<text class="contact-text delivery-text">商家配送 · 约{{ storeInfo.delivery_time || 30 }}分钟 · 配送费¥{{ storeInfo.delivery_fee || 0 }} · 起送¥{{ storeInfo.min_order_amount || 0 }}</text>
+ 					</view>
  				</view>
- 				<view class="info-row">
- 					<text class="label">配送方式</text>
- 					<text class="value">商家配送</text>
+ 				<view class="phone-btn" @click="callPhone(storeInfo.phone)">
+ 					<uni-icons type="phone-filled" size="28" color="#f58220" />
  				</view>
- 				<view class="info-row">
- 					<text class="label">配送时间</text>
- 					<text class="value">{{ storeInfo.delivery_time || 30 }} 分钟</text>
- 				</view>
- 				<view class="info-row">
- 					<text class="label">配送费用</text>
- 					<text class="value">¥{{ storeInfo.delivery_fee || 5 }}</text>
- 				</view>
- 				<view class="info-row">
- 					<text class="label">起送价格</text>
- 					<text class="value">¥{{ storeInfo.min_order_amount || 30 }}</text>
- 				</view>
+ 			</view>
+
+ 			<!-- 公告 -->
+ 			<view class="merchant-section notice-section">
+ 				<view class="section-title">公告</view>
+ 				<view class="notice-body">{{ storeInfo.notice || storeInfo.remark || (storeInfo.name + '为您服务！') }}</view>
  			</view>
  		</view>
  
 			<!-- 底部结算栏 -->
-			<view class="submit-bar" :class="{ 'cart-open': showCart, 'store-closed': !isBusinessOpen }">
+			<view class="submit-bar" v-show="activeTab === 'menu'" :class="{ 'cart-open': showCart, 'store-closed': !isBusinessOpen }">
  			<!-- 购物车展开时的遮罩 -->
  			<view class="cart-overlay" v-if="showCart" @click="toggleCart"></view>
  			
@@ -291,6 +315,7 @@
  				defaultLogo: 'https://picsum.photos/100/100?random=10',
  				storeId: null,
  				storeInfo: {},
+ 				serviceTags: ['亮证经营', '食无忧保障', '售后无忧', '堂食店', '线上开票'],
  				noticeDuration: 10,
  				needMarquee: false,
  				categories: [],
@@ -304,8 +329,20 @@
  			}
  		},
  
- 		computed: {
- 			cartCount() {
+		computed: {
+			// 每周营业时间分组文案（如 周一至周五 09:00-22:00）
+			businessHoursLines() {
+				const weekly = this.storeInfo.business_hours_weekly
+				if (Array.isArray(weekly) && weekly.length) return weekly
+				const todayHours = this.formatHm(this.storeInfo.business_hours) || '09:00-22:00'
+				const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+				return [`${weekNames[new Date().getDay()]} ${todayHours}`]
+			},
+			businessHoursSummaryText() {
+				if (this.storeInfo.business_hours_text) return this.formatHm(this.storeInfo.business_hours_text)
+				return this.businessHoursLines.join('，')
+			},
+			cartCount() {
  				return this.cartList.reduce((sum, item) => sum + item.count, 0)
  			},
  			cartPrice() {
@@ -350,6 +387,22 @@
 			// 门店状态样式类
 			storeStatusClass() {
 				return this.isBusinessOpen ? 'open' : 'closed'
+			},
+			// 商家Tab展示照片组（品牌图 + 门脸 + 大堂/环境）
+			merchantPhotos() {
+				const photos = []
+				const doors = Array.isArray(this.storeInfo.doorPhotos) ? this.storeInfo.doorPhotos : []
+				const envs = Array.isArray(this.storeInfo.envPhotos) ? this.storeInfo.envPhotos : []
+				if (this.storeInfo.logo && this.storeInfo.logo.indexOf('picsum') === -1) {
+					photos.push({ url: this.storeInfo.logo, label: '品牌故事' })
+				}
+				if (doors[0]) photos.push({ url: doors[0], label: '门面' })
+				if (envs[0]) photos.push({ url: envs[0], label: '大堂' })
+				// 兜底：如果既没有头像也没有门脸/环境图，但 logo 有值则展示门店头像
+				if (!photos.length && this.storeInfo.logo) {
+					photos.push({ url: this.storeInfo.logo, label: '门店形象' })
+				}
+				return photos.slice(0, 3)
 			},
  			selectedSpecText() {
  				if (!this.attrGroupList.length) return ''
@@ -414,6 +467,10 @@
 					icon: 'none',
 					duration: 2000
 				});
+			},
+
+			formatHm(val) {
+				return String(val || '').replace(/(\d{1,2}:\d{2}):\d{2}/g, '$1')
 			},
 
 			// 检查当前是否在营业时间内（支持逗号分隔的多时段）
@@ -741,7 +798,36 @@
 			},
 
  			callPhone(phone) {
- 				uni.makePhoneCall({ phoneNumber: phone })
+ 				if (!phone) {
+ 					uni.showToast({ title: '暂无商家联系电话', icon: 'none' })
+ 					return
+ 				}
+ 				uni.makePhoneCall({ phoneNumber: String(phone), fail: () => {} })
+ 			},
+
+ 			previewMerchantPhoto(index) {
+ 				const urls = this.merchantPhotos.map(p => p.url)
+ 				if (!urls.length) return
+ 				uni.previewImage({ current: urls[index] || urls[0], urls })
+ 			},
+
+ 			openStoreLocation() {
+ 				const lat = parseFloat(this.storeInfo.latitude)
+ 				const lng = parseFloat(this.storeInfo.longitude)
+ 				if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+ 					uni.showToast({ title: '暂无门店定位信息', icon: 'none' })
+ 					return
+ 				}
+ 				uni.openLocation({
+ 					latitude: lat,
+ 					longitude: lng,
+ 					name: this.storeInfo.name || '',
+ 					address: this.storeInfo.address || '',
+ 					scale: 18,
+ 					fail: () => {
+ 						uni.showToast({ title: '暂时无法打开地图', icon: 'none' })
+ 					}
+ 				})
  			},
  
  			async getStoreDetail(storeId) {
@@ -1119,44 +1205,238 @@
  		}
  	}
  
- 	/* 商家页面 */
- 	.merchant-content {
- 		padding: 24rpx;
- 		overflow-y: auto;
- 		background: $app-bg;
- 		.merchant-card {
- 			background: #fff;
- 			border-radius: $app-radius-lg;
- 			padding: 30rpx;
- 			margin-bottom: 20rpx;
- 			box-shadow: $app-shadow-card;
- 			.merchant-title {
- 				font-size: 30rpx;
- 				font-weight: 700;
- 				color: $app-text;
- 				margin-bottom: 24rpx;
- 				padding-bottom: 16rpx;
- 				border-bottom: 1rpx solid $app-line;
- 			}
- 			.info-row {
- 				display: flex;
- 				padding: 20rpx 0;
- 				font-size: 26rpx;
- 				.label {
- 					width: 150rpx;
- 					color: $app-text-tertiary;
- 					flex-shrink: 0;
- 				}
- 				.value {
- 					flex: 1;
- 					color: $app-text;
- 					&.phone {
- 						color: $app-primary;
- 					}
- 				}
- 			}
- 		}
- 	}
+	/* 商家页面（参考闪购/外卖商家信息卡片风格） */
+	.merchant-content {
+		padding: 16rpx 0 calc(32rpx + env(safe-area-inset-bottom));
+		min-height: 0;
+		overflow-y: auto;
+		background: $app-bg;
+
+		.merchant-section {
+			background: #fff;
+			padding: 28rpx 30rpx;
+			margin-bottom: 16rpx;
+		}
+
+		.merchant-head {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			margin-bottom: 24rpx;
+
+			.merchant-name {
+				font-size: 34rpx;
+				font-weight: 700;
+				color: $app-text;
+				margin-right: 16rpx;
+			}
+
+			.dinein-tag {
+				display: inline-flex;
+				align-items: center;
+				padding: 4rpx 12rpx;
+				border-radius: 8rpx;
+				background: #effaf2;
+				color: #3aa856;
+				font-size: 22rpx;
+				font-weight: 500;
+			}
+		}
+
+		.merchant-photos {
+			display: flex;
+			gap: 14rpx;
+			margin-bottom: 24rpx;
+
+			.photo-card {
+				position: relative;
+				flex: 1;
+				height: 210rpx;
+				border-radius: 14rpx;
+				overflow: hidden;
+				background: #f2f3f5;
+
+				&.is-brand {
+					flex: 1.2;
+				}
+
+				.photo-img {
+					width: 100%;
+					height: 100%;
+					display: block;
+				}
+
+				.photo-mask {
+					position: absolute;
+					left: 0;
+					right: 0;
+					bottom: 0;
+					height: 76rpx;
+					background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.48));
+					pointer-events: none;
+				}
+
+				.photo-label {
+					position: absolute;
+					left: 16rpx;
+					bottom: 14rpx;
+					font-size: 24rpx;
+					color: #fff;
+					font-weight: 500;
+				}
+			}
+		}
+
+		.stat-pills {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 16rpx;
+			margin-bottom: 20rpx;
+
+			.pill {
+				padding: 8rpx 18rpx;
+				border-radius: 24rpx;
+				background: #f4f5f7;
+				color: #4e5560;
+				font-size: 23rpx;
+			}
+		}
+
+		.service-chips {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 14rpx 16rpx;
+
+			.service-chip {
+				display: inline-flex;
+				align-items: center;
+				padding: 7rpx 14rpx;
+				border: 1rpx solid #e6e8ec;
+				border-radius: 8rpx;
+				font-size: 23rpx;
+				color: #5f6670;
+				background: #fff;
+			}
+		}
+
+		.contact-section {
+			display: flex;
+			align-items: center;
+
+			.contact-main {
+				flex: 1;
+				min-width: 0;
+				padding-right: 20rpx;
+			}
+
+			.contact-row {
+				display: flex;
+				align-items: center;
+				padding: 10rpx 0;
+
+				&.hours-contact-row {
+					align-items: flex-start;
+
+					.clock-icon {
+						margin-top: 4rpx;
+					}
+
+					.hours-label {
+						flex-shrink: 0;
+						margin-right: 12rpx;
+						font-size: 27rpx;
+						color: #4e5560;
+						line-height: 1.5;
+					}
+
+					.hours-list {
+						flex: 1;
+						min-width: 0;
+						font-size: 27rpx;
+						color: #4e5560;
+						line-height: 1.5;
+					}
+				}
+
+				.row-icon {
+					margin-right: 10rpx;
+					flex-shrink: 0;
+				}
+
+				.clock-icon {
+					position: relative;
+					width: 30rpx;
+					height: 30rpx;
+					margin: 0 14rpx 0 0;
+					border: 2rpx solid #8a8f99;
+					border-radius: 50%;
+					box-sizing: border-box;
+					flex-shrink: 0;
+
+					&::before {
+						content: '';
+						position: absolute;
+						left: 50%;
+						top: 3rpx;
+						width: 2rpx;
+						height: 9rpx;
+						margin-left: -1rpx;
+						background: #8a8f99;
+					}
+
+					&::after {
+						content: '';
+						position: absolute;
+						left: 50%;
+						top: 12rpx;
+						width: 7rpx;
+						height: 2rpx;
+						background: #8a8f99;
+					}
+				}
+
+				.contact-text {
+					flex: 1;
+					min-width: 0;
+					font-size: 27rpx;
+					color: #4e5560;
+					line-height: 1.5;
+
+					&.delivery-text {
+						font-size: 24rpx;
+						color: #7a818d;
+					}
+				}
+			}
+
+			.phone-btn {
+				width: 88rpx;
+				align-self: stretch;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				border-left: 1rpx solid $app-line;
+				flex-shrink: 0;
+			}
+		}
+
+		.notice-section {
+			.section-title {
+				font-size: 32rpx;
+				font-weight: 700;
+				color: $app-text;
+				margin-bottom: 18rpx;
+			}
+
+			.notice-body {
+				font-size: 27rpx;
+				color: #4e5560;
+				line-height: 1.7;
+				white-space: pre-wrap;
+				word-break: break-all;
+			}
+		}
+	}
  
  	@keyframes marquee {
  		0% { transform: translateX(0); }
