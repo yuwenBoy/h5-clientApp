@@ -12,8 +12,9 @@ const socketClient = {
   init(url, uid) {
     userId = uid;
     
-    // 如果已存在连接且已连接，不重新初始化
+    // 如果已存在连接且已连接，不重新初始化（仅刷新 token 供重连使用）
     if (socket && socket.connected) {
+      socket.auth = { token: utils.getStorage('token') };
       console.log('WebSocket已连接，无需重新初始化');
       return;
     }
@@ -36,7 +37,16 @@ const socketClient = {
       reconnectionDelayMax: 5000,
       reconnectionAttempts: Infinity
     });
-    
+
+    // 每次重连前刷新最新 token，避免 token 过期后重连失败
+    if (socket.io && typeof socket.io.on === 'function') {
+      socket.io.on('reconnect_attempt', () => {
+        if (socket) {
+          socket.auth = { token: utils.getStorage('token') };
+        }
+      });
+    }
+
     console.log('WebSocket初始化完成，命名空间: /chat');
   },
   

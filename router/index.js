@@ -16,10 +16,10 @@ router.beforeEach((to,from,next)=>{
  		utils.setStorage('closeLoginToPage', from)
  		utils.setStorage('loginSuccessToPage', to.path)
  		utils.setStorage('goodsQuery', to.query)
- 		// #ifdef H5
- 		utils.goLogin()
- 		next(false)
- 		// #endif
+		// #ifdef H5
+		utils.goLogin(to.meta.loginRedirect || to.path)
+		next(false)
+		// #endif
  		// #ifndef H5
  		next(false)
  		// #endif

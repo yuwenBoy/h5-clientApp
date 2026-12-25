@@ -5,17 +5,15 @@
 	const PROJECT_NAME = 'jxxqz-h5'
 	
 	let isLogin = function() {
-		if (JSON.stringify(getStorage('token')) !== '{}') {
-			return true
-		} else {
-			return false
-		}
+		const token = getStorage('token')
+		return !!(token && typeof token === 'string' && token !== '{}' && token.trim() !== '')
 	}
 	
 	// 跳转到登录页面
-	let goLogin = function() {
+	let goLogin = function(redirectUrl) {
 		// #ifdef H5
-		location.href = location.origin + location.pathname + '#' + '/pages/user/login'
+		const redirectQuery = redirectUrl ? '?redirect=' + encodeURIComponent(redirectUrl) : ''
+		location.href = location.origin + location.pathname + '#' + '/pages/user/login' + redirectQuery
 		// #endif
 	
 		// #ifdef MP-WEIXIN

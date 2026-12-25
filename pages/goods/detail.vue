@@ -7,6 +7,8 @@
       :showBack="true"
       :showStoreIcon="!!goods.storeId"
       :storeId="goods.storeId"
+      navBg="#ffffff"
+      :placeholder="true"
     ></nav-bar>
     
     <!-- 加载状态 -->
@@ -231,14 +233,20 @@ export default {
         return 0
       }
     },
+    // 商品起送价：以接口返回为准（0 表示无起送门槛），仅在字段未加载时用 30 兜底
+    minOrderAmount() {
+      const val = this.storeInfo ? this.storeInfo.min_order_amount : undefined
+      if (val === undefined || val === null || val === '') return 30
+      return Number(val) || 0
+    },
     // 是否可以结算（满足起送金额）
     canSubmit() {
-      return this.cartCount > 0 && this.cartTotalPrice >= (this.storeInfo.min_order_amount || 30)
+      return this.cartCount > 0 && this.cartTotalPrice >= this.minOrderAmount
     },
     // 结算按钮文字
     settleBtnText() {
       if (this.cartCount === 0) return '去结算'
-      const minAmount = this.storeInfo.min_order_amount || 30
+      const minAmount = this.minOrderAmount
       if (this.cartTotalPrice < minAmount) {
         return `差¥${(minAmount - this.cartTotalPrice).toFixed(1)}起送`
       }

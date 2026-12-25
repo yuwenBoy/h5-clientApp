@@ -369,8 +369,14 @@
  			cartPrice() {
  				return this.cartList.reduce((sum, item) => sum + item.price * item.count, 0).toFixed(1)
  			},
+ 			// 实际起送价：以接口返回为准（0 表示无起送门槛），仅在字段未加载时用 30 兜底
+ 			minOrderAmount() {
+ 				const val = this.storeInfo ? this.storeInfo.min_order_amount : undefined
+ 				if (val === undefined || val === null || val === '') return 30
+ 				return Number(val) || 0
+ 			},
  			canSubmit() {
- 				return this.cartCount > 0 && parseFloat(this.cartPrice) >= (this.storeInfo.min_order_amount || 30)
+ 				return this.cartCount > 0 && parseFloat(this.cartPrice) >= this.minOrderAmount
  			},
 			submitBtnText() {
 				// 门店未营业时
@@ -378,8 +384,8 @@
 					return this.isStorePaused ? '门店休息中' : '门店已打烊'
 				}
 				if (this.cartCount === 0) return '去结算'
-				if (parseFloat(this.cartPrice) < (this.storeInfo.min_order_amount || 30)) {
-					return `差¥${((this.storeInfo.min_order_amount || 30) - parseFloat(this.cartPrice)).toFixed(1)}起送`
+				if (parseFloat(this.cartPrice) < this.minOrderAmount) {
+					return `差¥${(this.minOrderAmount - parseFloat(this.cartPrice)).toFixed(1)}起送`
 				}
 				return '去结算'
 			},
@@ -409,21 +415,33 @@
 			storeStatusClass() {
 				return this.isBusinessOpen ? 'open' : 'closed'
 			},
-			// 商家Tab展示照片组（品牌图 + 门脸 + 大堂/环境）
+			// 商家Tab展示照片组：品牌图 + 门面/大堂/后厨/其他分类相册
 			merchantPhotos() {
 				const photos = []
 				const doors = Array.isArray(this.storeInfo.doorPhotos) ? this.storeInfo.doorPhotos : []
-				const envs = Array.isArray(this.storeInfo.envPhotos) ? this.storeInfo.envPhotos : []
+				const halls = Array.isArray(this.storeInfo.envPhotos) ? this.storeInfo.envPhotos : []
+				const kitchens = Array.isArray(this.storeInfo.kitchenPhotos) ? this.storeInfo.kitchenPhotos : []
+				const others = Array.isArray(this.storeInfo.otherPhotos) ? this.storeInfo.otherPhotos : []
 				if (this.storeInfo.logo && this.storeInfo.logo.indexOf('picsum') === -1) {
 					photos.push({ url: this.storeInfo.logo, label: '品牌故事' })
 				}
-				if (doors[0]) photos.push({ url: doors[0], label: '门面' })
-				if (envs[0]) photos.push({ url: envs[0], label: '大堂' })
-				// 兜底：如果既没有头像也没有门脸/环境图，但 logo 有值则展示门店头像
+				doors.forEach((url) => {
+					if (url) photos.push({ url, label: '门面' })
+				})
+				halls.forEach((url) => {
+					if (url) photos.push({ url, label: '大堂' })
+				})
+				kitchens.forEach((url) => {
+					if (url) photos.push({ url, label: '后厨' })
+				})
+				others.forEach((url) => {
+					if (url) photos.push({ url, label: '其他' })
+				})
+				// 兜底：如果既没有头像也没有分类照片，但 logo 有值则展示门店头像
 				if (!photos.length && this.storeInfo.logo) {
 					photos.push({ url: this.storeInfo.logo, label: '门店形象' })
 				}
-				return photos.slice(0, 3)
+				return photos
 			},
  			selectedSpecText() {
  				if (!this.attrGroupList.length) return ''
@@ -1344,17 +1362,20 @@
 			display: flex;
 			gap: 14rpx;
 			margin-bottom: 24rpx;
+			overflow-x: auto;
 
 			.photo-card {
 				position: relative;
-				flex: 1;
+				flex: 0 0 260rpx;
+				width: 260rpx;
 				height: 210rpx;
 				border-radius: 14rpx;
 				overflow: hidden;
 				background: #f2f3f5;
 
 				&.is-brand {
-					flex: 1.2;
+					flex: 0 0 300rpx;
+					width: 300rpx;
 				}
 
 				.photo-img {

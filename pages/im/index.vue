@@ -4,6 +4,7 @@
       <view class="message-item" v-for="(item, index) in messageList" :key="index" @click="goToChat(item)">
         <view class="avatar-wrapper">
           <image class="avatar" :src="item.avatar || '/static/logo.png'" mode="aspectFill" />
+          <view class="online-dot" :class="item.onlineStatus || 'offline'" v-if="item.userId != 19"></view>
           <view class="unread-badge" v-if="item.unreadCount > 0">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
         </view>
         <view class="message-content">
@@ -35,25 +36,39 @@ export default {
       messageList: [],
       currentUserId: '',
       wasDisconnected: false,
+      socketHandlers: null,
     }
   },
   
   onLoad() {
+    if (!this.$utils.isLogin()) {
+      return
+    }
     this.getCurrentUserId()
     this.getMessageList()
     this.initWebSocket()
   },
   
   onShow() {
+    if (!this.$utils.isLogin()) {
+      this.goToLogin()
+      return
+    }
     this.getMessageList()
   },
   
   onUnload() {
-    // 页面卸载时移除监听
-    socketClient.off('connect')
-    socketClient.off('disconnect')
-    socketClient.off('new_message')
-    socketClient.off('message_update')
+    // 页面卸载时仅移除本页注册的监听
+    try {
+      if (this.socketHandlers) {
+        Object.keys(this.socketHandlers).forEach((event) => {
+          socketClient.off(event, this.socketHandlers[event])
+        })
+        this.socketHandlers = null
+      }
+    } catch (error) {
+      console.error('移除WebSocket监听失败:', error)
+    }
   },
   
   onPullDownRefresh() {
@@ -63,6 +78,12 @@ export default {
   },
   
   methods: {
+    goToLogin() {
+      uni.navigateTo({
+        url: '/pages/user/login?redirect=' + encodeURIComponent('/pages/im/index')
+      })
+    },
+
     getCurrentUserId() {
       const projectName = 'jxxqz-h5'
       const userInfo = this.$utils.getStorage('userInfo')
@@ -80,9 +101,15 @@ export default {
       this.waitForSocketIO(() => {
         // 先初始化WebSocket连接（如果尚未连接）
         socketClient.init(SOCKET_URL, this.currentUserId)
+        this.bindSocketEvents()
+      })
+    },
 
+    bindSocketEvents() {
+      if (this.socketHandlers) return
+      this.socketHandlers = {
         // 连接事件（含重连）
-        socketClient.on('connect', () => {
+        connect: () => {
           console.log('消息列表页 - WebSocket连接成功')
           // 断线重连后，重新拉取消息列表
           if (this.wasDisconnected) {
@@ -90,25 +117,18 @@ export default {
             this.wasDisconnected = false
             this.getMessageList()
           }
-        })
-
-        socketClient.on('disconnect', () => {
+        },
+        disconnect: () => {
           console.log('消息列表页 - WebSocket断开连接')
           this.wasDisconnected = true
-        })
-
-        // 添加新消息监听
-        socketClient.on('new_message', (message) => {
-          console.log('消息列表页收到新消息:', message)
-          // 更新消息列表中的未读数量
+        },
+        // 新消息监听
+        new_message: (message) => {
           this.handleNewMessage(message)
-        })
-
-        // 添加消息更新监听（用于更新会话列表和未读角标）
-        socketClient.on('message_update', (update) => {
-          console.log('消息列表页收到消息更新:', update)
-          // 如果有未读数量，更新对应会话的未读数量
-          if (update.unreadCount !== undefined) {
+        },
+        // 消息更新监听（用于更新会话列表和未读角标）
+        message_update: (update) => {
+          if (update && update.unreadCount !== undefined) {
             const conversation = this.messageList.find(item => item.userId == update.senderId)
             if (conversation) {
               conversation.unreadCount = update.unreadCount
@@ -116,7 +136,18 @@ export default {
           }
           // 刷新消息列表（重新从数据库获取最新数据）
           this.getMessageList()
-        })
+        },
+        user_status_changed: (data) => {
+          if (!data) return
+          const status = data.status === 'online' || data.status === 'busy' ? data.status : 'offline'
+          const conversation = this.messageList.find(item => item.userId == data.userId)
+          if (conversation) {
+            conversation.onlineStatus = status
+          }
+        }
+      }
+      Object.keys(this.socketHandlers).forEach((event) => {
+        socketClient.on(event, this.socketHandlers[event])
       })
     },
     
@@ -133,29 +164,36 @@ export default {
       if (message.senderId == this.currentUserId) {
         return
       }
-      
+
+      const lastTime = message.createTime ||
+        (message.createdAt ? new Date(message.createdAt).getTime() : Date.now())
+
       // 查找对应的会话
       const conversation = this.messageList.find(item => item.userId == message.senderId)
-      
+
       if (conversation) {
         // 会话已存在，更新最后一条消息和未读数
         conversation.lastMessage = message.content
-        conversation.lastTime = message.createTime || Date.now()
+        conversation.lastTime = lastTime
         conversation.unreadCount = (conversation.unreadCount || 0) + 1
-        
+
         // 移动到列表顶部
         this.messageList = this.messageList.filter(item => item.userId != message.senderId)
         this.messageList.unshift(conversation)
       } else {
         // 新会话，添加到列表顶部
+        const senderName = message.senderName || message.senderUsername ||
+          (message.senderId == 19 ? '系统客服' : `用户${message.senderId}`)
         const newConversation = {
           userId: message.senderId,
-          name: `用户${message.senderId}`,
+          name: senderName,
           avatar: message.senderAvatar || '',
           lastMessage: message.content,
-          lastTime: message.createTime || Date.now(),
+          lastTime,
           unreadCount: 1,
-          isBusiness: false
+          isBusiness: !!message.senderIsBusiness,
+          storeId: message.senderStoreId || null,
+          onlineStatus: 'offline'
         }
         this.messageList.unshift(newConversation)
       }
@@ -168,6 +206,9 @@ export default {
           this.messageList = res.result
           this.messageList.forEach(item=>{
             item.name = item.userId == 19 ? '系统客服':item.name
+            item.onlineStatus = item.onlineStatus === 'online' || item.onlineStatus === 'busy'
+              ? item.onlineStatus
+              : 'offline'
           })
         }
       } catch (error) {
@@ -182,7 +223,8 @@ export default {
         query: {
           userId: item.userId,
           userName: encodeURIComponent(_userName),
-          isBusiness: item.isBusiness
+          isBusiness: item.isBusiness,
+          storeId: item.storeId
         }
       })
       
@@ -254,6 +296,29 @@ export default {
       height: 108rpx;
       border-radius: 50%;
       box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.08);
+    }
+
+    .online-dot {
+      position: absolute;
+      right: 4rpx;
+      bottom: 4rpx;
+      width: 22rpx;
+      height: 22rpx;
+      border-radius: 50%;
+      border: 3rpx solid #fff;
+      background: #a6abb5;
+
+      &.online {
+        background: #22c55e;
+      }
+
+      &.busy {
+        background: #f59e0b;
+      }
+
+      &.offline {
+        background: #a6abb5;
+      }
     }
     
     .unread-badge {

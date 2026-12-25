@@ -129,7 +129,7 @@ export default {
         console.log('登录成功，跳转到:', decodedUrl)
         
         // tabBar 页面使用 reLaunch，普通页面使用 navigateBack
-        const tabPages = ['/pages/home/home', '/pages/order/list', '/pages/user/user', '/pages/cart/cart']
+        const tabPages = ['/pages/home/home', '/pages/order/list', '/pages/user/user', '/pages/cart/cart', '/pages/im/index']
         const isTabPage = tabPages.some(tab => decodedUrl.includes(tab))
         
         if (isTabPage) {

@@ -1,6 +1,7 @@
 <template>
 	<!-- 状态栏高度 导航栏高度 胶囊高度 -->
 	<view :class="colorType === 'black'? 'black' : 'white'">
+		<view v-if="placeholder" class="nav-placeholder" :style="{'height': 'calc(' + mpwxTop + ' + ' + navHeight + ')'}"></view>
 		<view class="navBar">
 			<view class="navBar-bg" :style="{'background': 'url('+ bgStyle +') top center / 100% auto no-repeat'}">
 				<view class="navBar-bg-mb"></view>
@@ -73,6 +74,10 @@
 			storeId: {
 				type: [String, Number],
 				default: ''
+			},
+			placeholder: {
+				type: Boolean,
+				default: false
 			}
 		},
 		data() {
@@ -193,31 +198,51 @@
 	.mpwx-top {
 		width: 100%;
 	}
+	.nav-placeholder {
+		width: 100%;
+	}
 	.team-navBar-header {
 		position: fixed;
 		width: 100%;
 		z-index: 9;
 		&-con {
 			width: 100%;
+			padding: 0 12upx;
+			box-sizing: border-box;
 		}
 		&-left {
 			width: 20%;
 			text-align: left;
+			display: flex;
+			align-items: center;
 		}
 		&-mid {
 			width: 60%;
+			overflow: hidden;
 		}
 		&-right {
 			width: 20%;
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
 		}
+	}
+	.title {
+		max-width: 100%;
+		font-size: 32upx;
+		line-height: 1.4;
+		color: #17181C;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.black {
 		.back-icon {
 			background: url(../../static/img/back_icon.png) no-repeat;
-			background-size: 16upx 30upx;
+			background-size: 20upx 36upx;
 			background-position: center;
-			width: 60upx;
-			height: 60upx;
+			width: 64upx;
+			height: 64upx;
 			display: inline-block;
 		}
 	}
@@ -227,28 +252,28 @@
 		}
 		.back-icon {
 			background: url('https://img.app.fuduoka.com/h5/img/icon/white_arrow.png') no-repeat;
-			background-size: 16upx 30upx;
+			background-size: 20upx 36upx;
 			background-position: center;
-			width: 60upx;
-			height: 60upx;
+			width: 64upx;
+			height: 64upx;
 			display: inline-block;
 			transform: rotate(180deg);
 		}
 		.store-icon {
-			background: url('https://img.app.fuduoka.com/h5/img/icon/white_store.png') no-repeat;
-			background-size: 44upx 44upx;
-			background-position: center;
-			width: 60upx;
-			height: 60upx;
+			background: rgba(0, 0, 0, 0.25) url('https://img.app.fuduoka.com/h5/img/icon/white_store.png') no-repeat center / 36upx 36upx;
+			width: 64upx;
+			height: 64upx;
+			border-radius: 50%;
 			display: inline-block;
 		}
 	}
 	.store-icon {
-		background: url(../../static/img/store-icon.png) no-repeat;
-		background-size: 44upx 44upx;
-		background-position: center;
-		width: 60upx;
-		height: 60upx;
+		background: #F5F6F8 url(../../static/img/store-icon.png) no-repeat center / 36upx 36upx;
+		width: 64upx;
+		height: 64upx;
+		border-radius: 50%;
 		display: inline-block;
+		border: 1px solid #F0F1F3;
+		font-size: 32upx;
 	}
 </style>

@@ -3,14 +3,17 @@ const im =[{
 	name:'im',
 	meta: {
 		title: '消息',
-		hideLoading: true
+		hideLoading: true,
+		requireLogin: true
 	},
 },{
 	path:'/pages/im/chat',
 	name:'chat',
 	meta: {
 		title: '聊天',
-		hideLoading: true
+		hideLoading: true,
+		requireLogin: true,
+		loginRedirect: '/pages/im/index'
 	},
 }]
 export default im;

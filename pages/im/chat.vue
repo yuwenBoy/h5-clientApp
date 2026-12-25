@@ -5,7 +5,13 @@
 				<text class="cuIcon-back header-icon"></text>
 			</view>
 			<view class="header-center">
-				<text class="header-title">{{ userName }}</text>
+				<view class="header-info">
+					<text class="header-title">{{ userName }}</text>
+					<view class="online-status">
+						<view class="status-dot" :class="targetOnlineStatus"></view>
+						<text class="status-text">{{ onlineStatusText }}</text>
+					</view>
+				</view>
 			</view>
 			<view class="header-right">
 				<image v-if="isBusiness" src="/static/img/store-icon.png" mode="aspectFit" @click="goToShop" />
@@ -31,6 +37,9 @@
 							:class="isSelfMessage(msg) ? 'message-self' : 'message-other'">
 							<image class="avatar" :src="isSelfMessage(msg) ? currentUserAvatar : targetUserAvatar" mode="aspectFill" />
 							<view class="message-wrapper">
+								<view class="auto-reply-tag" v-if="isAutoReplyMessage(msg)">
+									<text>自动回复</text>
+								</view>
 								<view class="message-bubble">
 									<text class="message-text">{{ msg.content }}</text>
 								</view>
@@ -80,6 +89,8 @@
 					socketConnected: false,
 					isBusiness: false,
 					storeId: null, // 门店id
+					targetOnlineStatus: 'offline', // 对方在线状态 online/busy/offline
+					socketHandlers: null,
 					// 分页相关
 					page: 1,
 					pageSize: 20,
@@ -91,13 +102,20 @@
 			},
 
 		onLoad(options) {
+			if (!this.$utils.isLogin()) {
+				uni.navigateTo({
+					url: '/pages/user/login?redirect=' + encodeURIComponent('/pages/im/index')
+				})
+				return
+			}
 			// 使用 $Route 获取参数，兼容多种方式
 			let query = JSON.parse(options.query)
 			this.userId = query.userId
 			this.userName = decodeURIComponent(query.userName || '')
 			this.userAvatar = decodeURIComponent(query.avatar || '')
 			this.orderId = query.orderId || ''
-			this.isBusiness = query.storeId || query.isBusiness
+			this.storeId = query.storeId || null
+			this.isBusiness = !!query.isBusiness || !!query.storeId
 
 			// 优先使用 URL 参数中的 fromUserId 或 senderId，否则使用本地存储中的 userId（带项目前缀）
 			const projectName = 'jxxqz-h5'
@@ -147,6 +165,14 @@
 		mounted() {
 		},
 
+		computed: {
+			onlineStatusText() {
+				if (this.targetOnlineStatus === 'online') return '在线'
+				if (this.targetOnlineStatus === 'busy') return '忙碌'
+				return '离线'
+			}
+		},
+
 		onUnload() {
 			this.closeWebSocket()
 		},
@@ -169,6 +195,13 @@
 			},
 
 			goToShop() {
+				if (!this.storeId) {
+					uni.showToast({
+						title: '门店信息不存在',
+						icon: 'none'
+					})
+					return
+				}
 				this.$Router.push({
 					path: '/pages/home/storeDetail',
 					query: {
@@ -198,20 +231,10 @@
 						const newMessages = res.result.list || []
 						this.hasMore = res.result.hasMore
 
-						// 将当前用户发送的消息设置为已读显示
-						const processedMessages = newMessages.map(msg => {
-							const senderId = parseInt(msg.senderId || msg.fromUserId || msg.fromId || 0)
-							const currentId = parseInt(this.currentUserId)
-							if (senderId === currentId) {
-								return { ...msg, isRead: true }
-							}
-							return msg
-						})
-
 						if (isLoadMore) {
 							// 加载更多：前置旧消息
 							this.page++
-							this.messageList = [...processedMessages, ...this.messageList]
+							this.messageList = [...newMessages, ...this.messageList]
 							// 恢复滚动位置到之前的第一条消息
 							this.$nextTick(() => {
 								if (firstMsgId) {
@@ -221,7 +244,7 @@
 						} else {
 							// 首次加载
 							this.page = 1
-							this.messageList = processedMessages
+							this.messageList = newMessages
 							this.$nextTick(() => {
 								this.scrollToBottom()
 							})
@@ -290,7 +313,9 @@
 					content: content,
 					createTime: Date.now(),
 					orderId: this.orderId ? parseInt(this.orderId) : null,
-					isRead: false // 发送时始终显示未读，等待对方打开窗口发送已读回执
+					messageType: 'text',
+					isRead: false, // 发送时始终显示未读，等待对方打开窗口发送已读回执
+					isTemp: true
 				}
 
 				this.messageList.push(tempMessage)
@@ -323,16 +348,25 @@
 				this.waitForSocketIO(() => {
 					console.log('WebSocket连接地址:', SOCKET_URL)
 					socketClient.init(SOCKET_URL, this.currentUserId)
+					this.bindSocketEvents()
 
 					// 检查是否已经连接（从消息列表页进入时socket可能已连接）
 					if (socketClient.isConnected()) {
 						console.log('WebSocket已连接，直接设置连接状态')
 						this.socketConnected = true
+						this.requestTargetStatus()
+						this.sendMarkAsRead()
 					}
+				})
+			},
 
-					socketClient.on('connect', () => {
+			bindSocketEvents() {
+				if (this.socketHandlers) return
+				this.socketHandlers = {
+					connect: () => {
 						console.log('WebSocket连接成功')
 						this.socketConnected = true
+						this.requestTargetStatus()
 						// 断线重连后，重新拉取离线期间的消息
 						if (this.wasDisconnected) {
 							console.log('WebSocket重连，重新拉取消息')
@@ -340,34 +374,110 @@
 							this.getMessageHistory()
 							this.sendMarkAsRead()
 						}
-					})
-
-					socketClient.on('disconnect', () => {
+					},
+					disconnect: () => {
 						console.log('WebSocket断开连接')
 						this.socketConnected = false
 						this.wasDisconnected = true
-					})
-
-					socketClient.on('new_message', (message) => {
-						console.log('收到新消息:', message)
+					},
+					new_message: (message) => {
 						this.handleNewMessage(message)
-					})
-
-					socketClient.on('message_sent', (message) => {
-						console.log('消息发送成功:', message)
-					})
-
-					socketClient.on('message_read', (data) => {
-						console.log('========== 收到已读通知 ==========')
-						console.log('message_read - 数据:', data)
+					},
+					message_sent: (message) => {
+						this.handleMessageSent(message)
+					},
+					message_read: (data) => {
 						this.handleReadMessage(data)
-					})
-
-					socketClient.on('error', (error) => {
+					},
+					message_error: (error) => {
+						this.handleMessageError(error)
+					},
+					user_status_response: (data) => {
+						this.handleUserStatus(data, false)
+					},
+					user_status_changed: (data) => {
+						this.handleUserStatus(data, true)
+					},
+					error: (error) => {
 						console.error('WebSocket错误:', error)
-						this.socketConnected = false
-					})
+						if (error && error.message) {
+							uni.showToast({ title: error.message, icon: 'none' })
+						}
+					}
+				}
+				Object.keys(this.socketHandlers).forEach((event) => {
+					socketClient.on(event, this.socketHandlers[event])
 				})
+			},
+
+			requestTargetStatus() {
+				if (this.socketConnected && this.userId) {
+					socketClient.send('get_user_status', {
+						userId: parseInt(this.userId)
+					})
+				}
+			},
+
+			normalizeOnlineStatus(status) {
+				return status === 'online' || status === 'busy' || status === 'offline' ? status : null
+			},
+
+			handleUserStatus(data, isChanged) {
+				if (!data) return
+				const targetId = parseInt(this.userId)
+				if (isChanged && parseInt(data.userId) !== targetId) return
+				// get_user_status 返回自身状态时忽略
+				if (!isChanged && (data.self || parseInt(data.userId) !== targetId)) return
+				const status = this.normalizeOnlineStatus(data.status)
+				if (status) {
+					this.targetOnlineStatus = status
+				}
+			},
+
+			normalizeSocketMessage(message) {
+				if (!message) return message
+				const createTime = message.createTime ||
+					(message.createdAt ? new Date(message.createdAt).getTime() : Date.now())
+				const isRead = message.isRead !== undefined ? !!message.isRead : !!message.readAt
+				return {
+					...message,
+					createTime,
+					isRead
+				}
+			},
+
+			isAutoReplyMessage(msg) {
+				return !!(msg && (msg.isAutoReply || msg.messageType === 'auto_reply'))
+			},
+
+			handleMessageSent(message) {
+				if (!message || !message.id) return
+				const normalized = this.normalizeSocketMessage(message)
+				for (let i = this.messageList.length - 1; i >= 0; i--) {
+					const item = this.messageList[i]
+					if (item.isTemp && item.content === normalized.content) {
+						normalized.isRead = false
+						this.messageList.splice(i, 1, normalized)
+						return
+					}
+				}
+			},
+
+			handleMessageError(error) {
+				const text = (error && error.message) || '消息发送失败'
+				uni.showToast({
+					title: text,
+					icon: 'none'
+				})
+				for (let i = this.messageList.length - 1; i >= 0; i--) {
+					if (this.messageList[i].isTemp) {
+						const removed = this.messageList.splice(i, 1)[0]
+						if (!this.inputMessage && removed && removed.content) {
+							this.inputMessage = removed.content
+						}
+						break
+					}
+				}
 			},
 
 			waitForSocketIO(callback) {
@@ -392,69 +502,68 @@
 			},
 
 			handleNewMessage(message) {
-				if (message) {
-					const senderId = message.senderId || message.fromUserId || message.fromId || 0
-					if (parseInt(senderId) !== parseInt(this.currentUserId)) {
-						this.messageList.push(message)
-						this.$nextTick(() => {
-							this.scrollToBottom()
-						})
-						// 只有当页面可见时才发送已读标记
-						if (!document.hidden) {
-							this.sendMarkAsRead()
+				if (!message) return
+				const senderId = message.senderId || message.fromUserId || message.fromId || 0
+				if (parseInt(senderId) !== parseInt(this.currentUserId)) {
+					const normalized = this.normalizeSocketMessage(message)
+					this.messageList.push(normalized)
+					this.$nextTick(() => {
+						this.scrollToBottom()
+					})
+					// 对方状态随消息同步（自动回复未带 senderStatus 时主动查询）
+					if (parseInt(senderId) === parseInt(this.userId)) {
+						const status = this.normalizeOnlineStatus(message.senderStatus)
+						if (status) {
+							this.targetOnlineStatus = status
+						} else {
+							this.requestTargetStatus()
 						}
+					}
+					// 只有当页面可见时才发送已读标记
+					if (typeof document === 'undefined' || !document.hidden) {
+						this.sendMarkAsRead()
 					}
 				}
 			},
 
 			handleReadMessage(data) {
-				// 更新消息的已读状态
-				console.log('========== 处理已读通知 ==========')
-				console.log('handleReadMessage - 数据:', data)
-				console.log('handleReadMessage - 当前用户ID:', this.currentUserId)
-				console.log('handleReadMessage - 对方用户ID:', this.userId)
-				
-				if (data && data.readerId) {
-					const readerId = parseInt(data.readerId)
-					console.log('handleReadMessage - readerId:', readerId)
-					console.log('handleReadMessage - this.userId:', parseInt(this.userId))
-					
-					// 如果是对方（this.userId）阅读了消息，更新我发送的消息状态
-					if (readerId === parseInt(this.userId)) {
-						console.log('handleReadMessage - 条件满足，开始更新消息状态')
-						console.log('handleReadMessage - 更新前消息列表:', JSON.stringify(this.messageList))
-						
-						// 使用Vue.set触发响应式更新
-						this.messageList = this.messageList.map(msg => {
-							const msgSenderId = parseInt(msg.senderId || msg.fromUserId || msg.fromId || 0)
-							const msgReceiverId = parseInt(msg.receiverId || msg.toUserId || msg.toId || 0)
-							console.log(`handleReadMessage - 消息: senderId=${msgSenderId}, receiverId=${msgReceiverId}, isRead=${msg.isRead}`)
-							
-							// 更新我发送给对方的消息为已读
-							if (msgSenderId === parseInt(this.currentUserId) && msgReceiverId === parseInt(this.userId)) {
-								console.log(`handleReadMessage - 更新消息为已读: content=${msg.content.substring(0, 20)}...`)
-								return { ...msg, isRead: true }
-							}
-							return msg
-						})
-						
-						console.log('handleReadMessage - 更新后消息列表:', JSON.stringify(this.messageList))
-					} else {
-						console.log('handleReadMessage - 条件不满足，readerId !== this.userId')
-					}
-				} else {
-					console.log('handleReadMessage - data.readerId 为空')
+				if (!data) return
+				const readerId = parseInt(data.readerId || 0)
+				if (readerId && readerId !== parseInt(this.userId)) return
+
+				const messageIds = Array.isArray(data.messageIds) ? data.messageIds : []
+				if (messageIds.length > 0) {
+					const idSet = new Set(messageIds.map(id => parseInt(id)))
+					this.messageList = this.messageList.map(msg => {
+						if (msg.id && idSet.has(parseInt(msg.id))) {
+							return { ...msg, isRead: true }
+						}
+						return msg
+					})
+					return
 				}
+
+				// 兜底：将当前会话中我发送给对方的消息全部置为已读
+				const currentId = parseInt(this.currentUserId)
+				const targetId = parseInt(this.userId)
+				this.messageList = this.messageList.map(msg => {
+					const msgSenderId = parseInt(msg.senderId || msg.fromUserId || msg.fromId || 0)
+					const msgReceiverId = parseInt(msg.receiverId || msg.toUserId || msg.toId || 0)
+					if (msgSenderId === currentId && msgReceiverId === targetId) {
+						return { ...msg, isRead: true }
+					}
+					return msg
+				})
 			},
 
 			closeWebSocket() {
 				try {
-					socketClient.off('connect')
-					socketClient.off('disconnect')
-					socketClient.off('new_message')
-					socketClient.off('message_sent')
-					socketClient.off('message_read')
-					socketClient.off('error')
+					if (this.socketHandlers) {
+						Object.keys(this.socketHandlers).forEach((event) => {
+							socketClient.off(event, this.socketHandlers[event])
+						})
+						this.socketHandlers = null
+					}
 				} catch (error) {
 					console.error('关闭WebSocket监听失败:', error)
 				}
@@ -537,8 +646,13 @@
 			flex: 1;
 			display: flex;
 			align-items: center;
-			justify-content: space-between;
 			min-width: 0;
+
+			.header-info {
+				display: flex;
+				flex-direction: column;
+				min-width: 0;
+			}
 
 			.header-title {
 				font-size: 32rpx;
@@ -547,7 +661,38 @@
 				overflow: hidden;
 				text-overflow: ellipsis;
 				white-space: nowrap;
-				flex-shrink: 1;
+			}
+
+			.online-status {
+				display: flex;
+				align-items: center;
+				margin-top: 2rpx;
+
+				.status-dot {
+					width: 12rpx;
+					height: 12rpx;
+					border-radius: 50%;
+					margin-right: 8rpx;
+					background: #a6abb5;
+
+					&.online {
+						background: #22c55e;
+					}
+
+					&.busy {
+						background: #f59e0b;
+					}
+
+					&.offline {
+						background: #a6abb5;
+					}
+				}
+
+				.status-text {
+					font-size: 22rpx;
+					color: #8d93a0;
+					line-height: 1;
+				}
 			}
 		}
 
@@ -630,6 +775,16 @@
 			display: flex;
 			flex-direction: column;
 			max-width: 70%;
+
+			.auto-reply-tag {
+				font-size: 20rpx;
+				color: #8d93a0;
+				background: rgba(23, 24, 28, 0.06);
+				border-radius: 8rpx;
+				padding: 2rpx 12rpx;
+				margin-bottom: 8rpx;
+				align-self: flex-start;
+			}
 
 			.message-bubble {
 				padding: 24rpx 32rpx;

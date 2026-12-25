@@ -96,7 +96,7 @@
 										<!-- 第三行：起送 · 配送（左） | 距离 · 送达时间（右） -->
 										<view class="store-row-3">
 											<view class="row-left">
-												<text class="price-item">起送¥{{ store.min_order_amount || 20 }}</text>
+												<text class="price-item">起送¥{{ store.min_order_amount || 0 }}</text>
 												<text class="price-divider">·</text>
 												<text class="price-item">配送约¥{{ store.delivery_fee || 0 }}</text>
 											</view>

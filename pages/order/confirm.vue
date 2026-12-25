@@ -276,7 +276,9 @@ export default {
        return total < 0 ? '0.00' : total.toFixed(2)
      },
      minOrderAmount() {
-       return this.storeInfo.min_order_amount || 30
+       const val = this.storeInfo ? this.storeInfo.min_order_amount : undefined
+       if (val === undefined || val === null || val === '') return 30
+       return Number(val) || 0
      },
      canSubmit() {
        // 起送价按商品金额判断（与服务端口径一致，不含配送费）
