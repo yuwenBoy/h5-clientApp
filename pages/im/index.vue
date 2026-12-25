@@ -5,22 +5,29 @@
         <view class="avatar-wrapper">
           <image class="avatar" :src="item.avatar || '/static/logo.png'" mode="aspectFill" />
           <view class="online-dot" :class="item.onlineStatus || 'offline'" v-if="item.userId != 19"></view>
-          <view class="unread-badge" v-if="item.unreadCount > 0">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
         </view>
         <view class="message-content">
-          <view class="message-header">
-            <text class="name">{{ item.userId == 19 ? '系统客服':item.name }}</text>
-            <text class="time">{{ formatTime(item.lastTime) }}</text>
-          </view>
-          <view class="message-body">
+          <view class="message-main">
+            <view class="name-row">
+              <text class="name">{{ item.userId == 19 ? '系统客服':item.name }}</text>
+              <text class="role-tag service" v-if="item.userId == 19">客服</text>
+              <text class="role-tag business" v-else-if="item.isBusiness">商家</text>
+            </view>
             <text class="last-message">{{ item.lastMessage }}</text>
+          </view>
+          <view class="message-meta">
+            <text class="time">{{ formatTime(item.lastTime) }}</text>
+            <view class="unread-badge" v-if="item.unreadCount > 0">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
           </view>
         </view>
       </view>
       
       <view class="empty-state" v-if="messageList.length === 0">
-        <text class="empty-icon">💬</text>
+        <view class="empty-icon-wrap">
+          <text class="empty-icon">💬</text>
+        </view>
         <text class="empty-text">暂无消息</text>
+        <text class="empty-subtext">收到的新消息会显示在这里</text>
       </view>
     </view>
   </view>
@@ -97,12 +104,9 @@ export default {
     },
     
     initWebSocket() {
-      // 等待 socket.io 客户端加载完成
-      this.waitForSocketIO(() => {
-        // 先初始化WebSocket连接（如果尚未连接）
-        socketClient.init(SOCKET_URL, this.currentUserId)
-        this.bindSocketEvents()
-      })
+      // socketClient.init 内部会在客户端脚本未加载时自动动态加载并建立连接
+      socketClient.init(SOCKET_URL, this.currentUserId)
+      this.bindSocketEvents()
     },
 
     bindSocketEvents() {
@@ -149,14 +153,6 @@ export default {
       Object.keys(this.socketHandlers).forEach((event) => {
         socketClient.on(event, this.socketHandlers[event])
       })
-    },
-    
-    waitForSocketIO(callback) {
-      if (typeof socketClient !== 'undefined' && socketClient.init) {
-        callback()
-      } else {
-        setTimeout(() => this.waitForSocketIO(callback), 100)
-      }
     },
     
     handleNewMessage(message) {
@@ -268,45 +264,49 @@ export default {
 }
 
 .message-container {
-  padding: 24rpx;
+  padding: 20rpx 24rpx 40rpx;
 }
 
 .message-item {
   display: flex;
   align-items: center;
   background: #fff;
-  padding: 28rpx 24rpx;
+  padding: 26rpx 24rpx;
   border-radius: $app-radius-lg;
   margin-bottom: 20rpx;
-  box-shadow: $app-shadow-card;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 4rpx 20rpx rgba(23, 24, 28, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   
   &:active {
-    transform: scale(0.98);
-    box-shadow: 0 4rpx 12rpx rgba(23, 24, 28, 0.04);
+    transform: scale(0.985);
+    background: #fbfbfc;
+    box-shadow: 0 2rpx 10rpx rgba(23, 24, 28, 0.03);
   }
   
   .avatar-wrapper {
     position: relative;
-    margin-right: 28rpx;
+    margin-right: 24rpx;
     flex-shrink: 0;
     
     .avatar {
-      width: 108rpx;
-      height: 108rpx;
+      width: 100rpx;
+      height: 100rpx;
       border-radius: 50%;
-      box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.08);
+      background: #eef0f3;
+      box-shadow: 0 0 0 4rpx #fff, 0 4rpx 12rpx rgba(23, 24, 28, 0.08);
     }
 
     .online-dot {
       position: absolute;
-      right: 4rpx;
-      bottom: 4rpx;
+      right: 0;
+      bottom: 2rpx;
       width: 22rpx;
       height: 22rpx;
       border-radius: 50%;
-      border: 3rpx solid #fff;
-      background: #a6abb5;
+      border: 4rpx solid #fff;
+      background: #c0c4cc;
+      box-sizing: border-box;
+      box-shadow: 0 2rpx 4rpx rgba(23, 24, 28, 0.1);
 
       &.online {
         background: #22c55e;
@@ -317,69 +317,104 @@ export default {
       }
 
       &.offline {
-        background: #a6abb5;
+        background: #c0c4cc;
       }
-    }
-    
-    .unread-badge {
-      position: absolute;
-      top: -8rpx;
-      right: -8rpx;
-      background: $app-danger;
-      color: #fff;
-      font-size: 20rpx;
-      font-weight: 500;
-      padding: 2rpx 14rpx;
-      border-radius: 20rpx;
-      min-width: 36rpx;
-      height: 36rpx;
-      line-height: 32rpx;
-      text-align: center;
-      box-shadow: 0 2rpx 8rpx rgba(240, 68, 56, 0.35);
-      border: 2rpx solid #fff;
     }
   }
   
   .message-content {
     flex: 1;
-    overflow: hidden;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     
-    .message-header {
+    .message-main {
+      flex: 1;
+      min-width: 0;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14rpx;
+      flex-direction: column;
+      justify-content: center;
+
+      .name-row {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        margin-bottom: 12rpx;
       
-      .name {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: $app-text;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        max-width: 70%;
+        .name {
+          flex: 0 1 auto;
+          min-width: 0;
+          font-size: 32rpx;
+          font-weight: 600;
+          color: $app-text;
+          line-height: 40rpx;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .role-tag {
+          flex-shrink: 0;
+          margin-left: 10rpx;
+          height: 32rpx;
+          line-height: 32rpx;
+          padding: 0 10rpx;
+          border-radius: 8rpx;
+          font-size: 20rpx;
+          font-weight: 500;
+
+          &.service {
+            color: #4f9a2f;
+            background: #f0f9eb;
+          }
+
+          &.business {
+            color: #d97706;
+            background: #fff7e6;
+          }
+        }
       }
-      
-      .time {
-        font-size: 22rpx;
-        color: $app-text-tertiary;
-        flex-shrink: 0;
-      }
-    }
-    
-    .message-body {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
       
       .last-message {
-        font-size: 28rpx;
+        font-size: 27rpx;
         color: $app-text-secondary;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        flex: 1;
-        line-height: 1.4;
+        line-height: 36rpx;
+      }
+    }
+
+    .message-meta {
+      flex-shrink: 0;
+      margin-left: 20rpx;
+      height: 76rpx;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: space-between;
+
+      .time {
+        font-size: 22rpx;
+        color: $app-text-tertiary;
+        line-height: 30rpx;
+        white-space: nowrap;
+      }
+
+      .unread-badge {
+        min-width: 34rpx;
+        height: 34rpx;
+        line-height: 34rpx;
+        padding: 0 10rpx;
+        border-radius: 17rpx;
+        background: $app-danger;
+        color: #fff;
+        font-size: 20rpx;
+        font-weight: 600;
+        text-align: center;
+        box-sizing: border-box;
+        box-shadow: 0 2rpx 8rpx rgba(240, 68, 56, 0.3);
       }
     }
   }
@@ -390,16 +425,33 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 200rpx 0;
+  padding: 180rpx 0 200rpx;
   
+  .empty-icon-wrap {
+    width: 160rpx;
+    height: 160rpx;
+    border-radius: 50%;
+    background: $app-primary-soft;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 28rpx;
+  }
+
   .empty-icon {
-    font-size: 120rpx;
-    margin-bottom: 24rpx;
-    opacity: 0.6;
+    font-size: 72rpx;
+    line-height: 1;
   }
   
   .empty-text {
     font-size: 30rpx;
+    font-weight: 600;
+    color: $app-text-secondary;
+  }
+
+  .empty-subtext {
+    margin-top: 10rpx;
+    font-size: 24rpx;
     color: $app-text-tertiary;
   }
 }

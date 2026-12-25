@@ -2,19 +2,23 @@
 	<view class="chat-page">
 		<view class="chat-header">
 			<view class="header-left" @click="goBack">
-				<text class="cuIcon-back header-icon"></text>
+				<view class="header-btn">
+					<text class="cuIcon-back header-icon"></text>
+				</view>
 			</view>
 			<view class="header-center">
 				<view class="header-info">
 					<text class="header-title">{{ userName }}</text>
-					<view class="online-status">
-						<view class="status-dot" :class="targetOnlineStatus"></view>
+					<view class="online-status" :class="targetOnlineStatus">
+						<view class="status-dot"></view>
 						<text class="status-text">{{ onlineStatusText }}</text>
 					</view>
 				</view>
 			</view>
 			<view class="header-right">
-				<image v-if="isBusiness" src="/static/img/store-icon.png" mode="aspectFit" @click="goToShop" />
+				<view v-if="isBusiness" class="header-btn shop-btn" @click="goToShop">
+					<image src="/static/img/store-icon.png" mode="aspectFit" />
+				</view>
 			</view>
 		</view>
 
@@ -29,9 +33,9 @@
 						<text>没有更多消息了</text>
 					</view>
 					<view v-for="(msg, index) in messageList" :key="msg.id || index">
-						<!-- 时间戳居中显示 -->
-						<view class="time-divider">
-							<text class="time-text">{{ formatMessageTime(msg.createTime) }}</text>
+						<!-- 时间戳居中显示（首条或与上一条间隔5分钟以上才显示） -->
+						<view class="time-divider" v-if="shouldShowTime(index, msg)">
+							<text class="time-text">{{ formatMessageTime(getMsgTimestamp(msg)) }}</text>
 						</view>
 						<view class="message-item" :id="'msg-' + (msg.id || index)"
 							:class="isSelfMessage(msg) ? 'message-self' : 'message-other'">
@@ -39,6 +43,9 @@
 							<view class="message-wrapper">
 								<view class="auto-reply-tag" v-if="isAutoReplyMessage(msg)">
 									<text>自动回复</text>
+								</view>
+								<view class="store-tag" v-if="msg.storeName">
+									<text>{{ msg.storeName }}</text>
 								</view>
 								<view class="message-bubble">
 									<text class="message-text">{{ msg.content }}</text>
@@ -54,6 +61,9 @@
 					</view>
 
 					<view class="empty-state" v-if="messageList.length === 0">
+						<view class="empty-icon-wrap">
+							<text class="empty-icon">💬</text>
+						</view>
 						<text class="empty-text">暂无消息，开始聊天吧</text>
 					</view>
 				</view>
@@ -344,20 +354,18 @@
 			},
 
 			initWebSocket() {
-				// 等待socket.io客户端加载完成
-				this.waitForSocketIO(() => {
-					console.log('WebSocket连接地址:', SOCKET_URL)
-					socketClient.init(SOCKET_URL, this.currentUserId)
-					this.bindSocketEvents()
+				// socketClient.init 内部会在客户端脚本未加载时自动动态加载并建立连接
+				console.log('WebSocket连接地址:', SOCKET_URL)
+				socketClient.init(SOCKET_URL, this.currentUserId)
+				this.bindSocketEvents()
 
-					// 检查是否已经连接（从消息列表页进入时socket可能已连接）
-					if (socketClient.isConnected()) {
-						console.log('WebSocket已连接，直接设置连接状态')
-						this.socketConnected = true
-						this.requestTargetStatus()
-						this.sendMarkAsRead()
-					}
-				})
+				// 检查是否已经连接（从消息列表页进入时socket可能已连接）
+				if (socketClient.isConnected()) {
+					console.log('WebSocket已连接，直接设置连接状态')
+					this.socketConnected = true
+					this.requestTargetStatus()
+					this.sendMarkAsRead()
+				}
 			},
 
 			bindSocketEvents() {
@@ -480,27 +488,6 @@
 				}
 			},
 
-			waitForSocketIO(callback) {
-				const maxWait = 10000 // 最多等待10秒
-				const interval = 200 // 每200ms检查一次
-				let elapsed = 0
-
-				const check = () => {
-					if (typeof window !== 'undefined' && window.io) {
-						console.log('socket.io客户端已就绪')
-						callback()
-					} else if (elapsed < maxWait) {
-						elapsed += interval
-						setTimeout(check, interval)
-					} else {
-						console.error('socket.io客户端加载超时，将使用轮询方式')
-						callback()
-					}
-				}
-
-				check()
-			},
-
 			handleNewMessage(message) {
 				if (!message) return
 				const senderId = message.senderId || message.fromUserId || message.fromId || 0
@@ -576,6 +563,22 @@
 					}
 				},
 
+			getMsgTimestamp(msg) {
+				if (!msg) return 0
+				const raw = msg.createTime || (msg.createdAt ? new Date(msg.createdAt).getTime() : 0)
+				if (typeof raw === 'number') return raw
+				const parsed = new Date(raw).getTime()
+				return isNaN(parsed) ? 0 : parsed
+			},
+
+			shouldShowTime(index, msg) {
+				if (index === 0) return true
+				const prevTime = this.getMsgTimestamp(this.messageList[index - 1])
+				const curTime = this.getMsgTimestamp(msg)
+				if (!prevTime || !curTime) return true
+				return Math.abs(curTime - prevTime) >= 5 * 60 * 1000
+			},
+
 			formatMessageTime(timestamp) {
 				if (!timestamp) return ''
 				const date = new Date(timestamp)
@@ -612,7 +615,8 @@
 		height: 100vh;
 		display: flex;
 		flex-direction: column;
-		background: #f6f7f9;
+		background: $app-bg;
+		overflow: hidden;
 	}
 
 	.load-more-tip {
@@ -625,89 +629,146 @@
 	.chat-header {
 		display: flex;
 		align-items: center;
-		height: 88rpx;
-		background: #fff;
-		padding: 0 24rpx;
-		border-bottom: 1rpx solid rgba(23, 24, 28, 0.05);
-		box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.03);
+		height: 108rpx;
+		background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+		padding: 0 20rpx;
+		border-bottom: 1rpx solid #eef0f4;
+		box-shadow: 0 2rpx 12rpx rgba(23, 24, 28, 0.03);
+		flex-shrink: 0;
+		box-sizing: border-box;
 
 		.header-left {
-			width: 60rpx;
+			width: 88rpx;
 			display: flex;
 			align-items: center;
+			flex-shrink: 0;
+		}
+
+		.header-right {
+			width: 88rpx;
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			flex-shrink: 0;
+		}
+
+		.header-btn {
+			width: 64rpx;
+			height: 64rpx;
+			border-radius: 50%;
+			background: #f5f6f8;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			transition: background-color 0.15s ease, transform 0.1s ease;
+
+			&:active {
+				background: #eceef2;
+				transform: scale(0.94);
+			}
 		}
 
 		.header-icon {
-			font-size: 40rpx;
-			color: #17181c;
+			font-size: 36rpx;
+			color: #1f2329;
+			font-weight: 600;
+		}
+
+		.shop-btn {
+			background: $app-primary-soft;
+
+			&:active {
+				background: #ffe8dc;
+			}
+
+			image {
+				width: 36rpx;
+				height: 36rpx;
+			}
 		}
 
 		.header-center {
 			flex: 1;
 			display: flex;
 			align-items: center;
+			justify-content: center;
 			min-width: 0;
+			padding: 0 12rpx;
 
 			.header-info {
 				display: flex;
 				flex-direction: column;
+				align-items: center;
 				min-width: 0;
+				max-width: 100%;
 			}
 
 			.header-title {
-				font-size: 32rpx;
-				font-weight: 500;
-				color: #17181c;
+				max-width: 100%;
+				font-size: 34rpx;
+				font-weight: 600;
+				color: #1f2329;
+				line-height: 44rpx;
 				overflow: hidden;
 				text-overflow: ellipsis;
 				white-space: nowrap;
 			}
 
 			.online-status {
-				display: flex;
+				display: inline-flex;
 				align-items: center;
-				margin-top: 2rpx;
+				height: 34rpx;
+				padding: 0 14rpx;
+				margin-top: 6rpx;
+				border-radius: 17rpx;
+				background: #f4f4f5;
 
 				.status-dot {
 					width: 12rpx;
 					height: 12rpx;
 					border-radius: 50%;
 					margin-right: 8rpx;
-					background: #a6abb5;
-
-					&.online {
-						background: #22c55e;
-					}
-
-					&.busy {
-						background: #f59e0b;
-					}
-
-					&.offline {
-						background: #a6abb5;
-					}
+					background: #c0c4cc;
 				}
 
 				.status-text {
-					font-size: 22rpx;
-					color: #8d93a0;
+					font-size: 20rpx;
+					color: #909399;
 					line-height: 1;
 				}
-			}
-		}
 
-		.header-right {
-			width: 50rpx;
-			display: flex;
-			height: 50rpx;
-			justify-content: flex-end;
+				&.online {
+					background: #f0f9eb;
+
+					.status-dot {
+						background: #67c23a;
+					}
+
+					.status-text {
+						color: #4f9a2f;
+					}
+				}
+
+				&.busy {
+					background: #fdf6ec;
+
+					.status-dot {
+						background: #e6a23c;
+					}
+
+					.status-text {
+						color: #c98f2c;
+					}
+				}
+			}
 		}
 	}
 
 	.chat-content {
 		flex: 1;
 		overflow-y: auto;
-		padding: 24rpx 20rpx;
+		padding: 16rpx 24rpx 24rpx;
+		box-sizing: border-box;
 	}
 
 	.message-list {
@@ -718,19 +779,21 @@
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		margin: 30rpx 0;
+		margin: 28rpx 0 24rpx;
 
 		.time-text {
 			font-size: 22rpx;
-			color: #a6abb5;
-			padding: 6rpx 24rpx;
-			background: rgba(23, 24, 28, 0.06);
+			color: #9aa0aa;
+			padding: 6rpx 22rpx;
+			background: rgba(23, 24, 28, 0.05);
 			border-radius: 24rpx;
+			line-height: 1.4;
 		}
 	}
 
 	.message-item {
 		display: flex;
+		align-items: flex-start;
 		margin-bottom: 32rpx;
 
 		&.message-self {
@@ -738,7 +801,12 @@
 
 			.message-wrapper {
 				align-items: flex-end;
-				padding-right: 20rpx;
+				padding-right: 16rpx;
+
+				.auto-reply-tag,
+				.store-tag {
+					align-self: flex-end;
+				}
 			}
 
 			.message-bubble {
@@ -746,8 +814,8 @@
 				color: #fff;
 				margin-left: 20rpx;
 				margin-right: 0;
-				border-radius: 20rpx 4rpx 20rpx 20rpx;
-				box-shadow: 0 4rpx 16rpx rgba(255, 93, 58, 0.22);
+				border-radius: 28rpx 8rpx 28rpx 28rpx;
+				box-shadow: 0 6rpx 18rpx rgba(255, 93, 58, 0.22);
 			}
 		}
 
@@ -755,57 +823,70 @@
 			.message-bubble {
 				background: #fff;
 				color: #17181c;
-				margin-left: 20rpx;
+				margin-left: 16rpx;
 				margin-right: 0;
-				border-radius: 4rpx 20rpx 20rpx 20rpx;
-				box-shadow: 0 4rpx 16rpx rgba(23, 24, 28, 0.04);
+				border-radius: 8rpx 28rpx 28rpx 28rpx;
+				box-shadow: 0 4rpx 16rpx rgba(23, 24, 28, 0.05);
 			}
 		}
 
 		.avatar {
-			width: 80rpx;
-			height: 80rpx;
+			width: 76rpx;
+			height: 76rpx;
 			border-radius: 50%;
 			flex-shrink: 0;
 			background: #dfe2e8;
-			box-shadow: 0 2rpx 8rpx rgba(23, 24, 28, 0.06);
+			box-shadow: 0 0 0 4rpx #fff, 0 2rpx 8rpx rgba(23, 24, 28, 0.06);
 		}
 
 		.message-wrapper {
 			display: flex;
 			flex-direction: column;
-			max-width: 70%;
+			max-width: 72%;
+			min-width: 0;
 
 			.auto-reply-tag {
 				font-size: 20rpx;
 				color: #8d93a0;
 				background: rgba(23, 24, 28, 0.06);
-				border-radius: 8rpx;
-				padding: 2rpx 12rpx;
+				border-radius: 16rpx;
+				padding: 4rpx 14rpx;
 				margin-bottom: 8rpx;
 				align-self: flex-start;
+				line-height: 1.4;
+			}
+
+			.store-tag {
+				font-size: 20rpx;
+				color: #3b82f6;
+				background: rgba(59, 130, 246, 0.1);
+				border-radius: 16rpx;
+				padding: 4rpx 14rpx;
+				margin-bottom: 8rpx;
+				align-self: flex-start;
+				line-height: 1.4;
 			}
 
 			.message-bubble {
-				padding: 24rpx 32rpx;
+				padding: 22rpx 28rpx;
 				word-wrap: break-word;
 				word-break: break-all;
 
 				.message-text {
 					font-size: 30rpx;
-					line-height: 1.5;
+					line-height: 1.55;
 					word-break: break-all;
 				}
 			}
 
 			.read-status {
-				padding: 8rpx 4rpx;
+				padding: 8rpx 4rpx 0;
 				display: flex;
 				justify-content: flex-end;
 
 				.read-text {
 					font-size: 22rpx;
-					color: #ff5d3a;
+					color: #ff8a65;
 					font-weight: 500;
 
 					&.read {
@@ -822,20 +903,38 @@
 		flex-direction: column;
 		justify-content: center;
 		align-items: center;
-		height: 400rpx;
+		height: 460rpx;
+
+		.empty-icon-wrap {
+			width: 140rpx;
+			height: 140rpx;
+			border-radius: 50%;
+			background: #fff;
+			box-shadow: 0 6rpx 20rpx rgba(23, 24, 28, 0.05);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.empty-icon {
+			font-size: 64rpx;
+			line-height: 1;
+		}
 
 		.empty-text {
 			font-size: 28rpx;
 			color: #a6abb5;
-			margin-top: 20rpx;
+			margin-top: 24rpx;
 		}
 	}
 
 	.chat-footer {
 		background: #fff;
-		border-top: 1rpx solid rgba(23, 24, 28, 0.05);
-		padding: 20rpx 24rpx;
-		padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+		border-top: 1rpx solid #eef0f4;
+		padding: 18rpx 24rpx;
+		padding-bottom: calc(18rpx + env(safe-area-inset-bottom));
+		box-shadow: 0 -4rpx 16rpx rgba(23, 24, 28, 0.03);
+		flex-shrink: 0;
 
 		.input-wrapper {
 			display: flex;
@@ -845,11 +944,12 @@
 			.message-input {
 				flex: 1;
 				height: 72rpx;
-				padding: 0 36rpx;
+				padding: 0 32rpx;
 				background: #f6f7f9;
-				border: 1rpx solid transparent;
+				border: 1rpx solid #eef0f4;
 				border-radius: 36rpx;
 				font-size: 30rpx;
+				color: $app-text;
 				box-sizing: border-box;
 				line-height: 72rpx;
 				box-shadow: none;
@@ -858,20 +958,25 @@
 			.send-btn {
 				height: 72rpx;
 				padding: 0 40rpx;
-				background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
+				background: linear-gradient(135deg, #ff9a44 0%, #ff4e2b 100%);
 				color: #fff;
 				border: none;
 				border-radius: 36rpx;
 				font-size: 28rpx;
-				font-weight: 500;
+				font-weight: 600;
 				line-height: 72rpx;
 				text-align: center;
 				flex-shrink: 0;
-				box-shadow: 0 4rpx 12rpx rgba(255, 93, 58, 0.28);
-				transition: transform 0.1s ease;
+				box-shadow: 0 6rpx 16rpx rgba(255, 93, 58, 0.28);
+				transition: transform 0.1s ease, box-shadow 0.1s ease;
+
+				&::after {
+					border: none;
+				}
 
 				&:active {
 					transform: scale(0.96);
+					box-shadow: 0 3rpx 8rpx rgba(255, 93, 58, 0.24);
 				}
 
 				&[disabled] {
