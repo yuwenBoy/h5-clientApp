@@ -61,7 +61,7 @@
 				</view>
 				<view class="goods-list">
 					<view class="goods-item" v-for="(item, i) in order.goods" :key="i">
-						<image class="goods-img" :src="item.img || '/static/img/goods-default.png'" mode="aspectFill" />
+						<image class="goods-img" :src="item.img || goodsPlaceholder" mode="aspectFill" @error="onGoodsImgError(i)" />
 						<view class="goods-info">
 							<text class="goods-name">{{ item.productName }}</text>
 							<text class="goods-spec" v-if="item.specName">{{ item.specName }}</text>
@@ -196,6 +196,7 @@
 				merchantUserId: null,
 				loading: true,
 				storeLogo: '/static/img/store-default.png',
+				goodsPlaceholder: this.$utils.GOODS_IMAGE_PLACEHOLDER || '',
 				countdownText: '',
 				isWarning: false,
 				countdownTimer: null,
@@ -419,11 +420,18 @@
 								if (item.img) {
 									item.img = this.$utils.processImageUrl ? this.$utils.processImageUrl(item.img) : item.img
 								}
+								if (!item.img) {
+									item.img = this.goodsPlaceholder
+								}
 								return item
 							})
 						}
 
 						this.order = order
+						// 商家账号ID以接口返回为准（列表跳转、刷新、配送信息入口等不一定带在路由参数里）
+						if (order.merchantUserId) {
+							this.merchantUserId = order.merchantUserId
+						}
 
 						if (order.orderStatus === 0) {
 							this.initCountdown()
@@ -659,6 +667,12 @@
 				this.contactModalSmallIcons = false
 				this.contactModalType = 'merchant'
 				this.contactModalVisible = true
+			},
+
+			onGoodsImgError(index) {
+				if (this.order.goods && this.order.goods[index]) {
+					this.$set(this.order.goods[index], 'img', this.goodsPlaceholder)
+				}
 			},
 
 			chatWithMerchant() {

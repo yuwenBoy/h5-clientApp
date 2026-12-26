@@ -61,6 +61,7 @@
               class="goods-img" 
               :src="item.goodsImg || item.img || defaultGoodsImg" 
               mode="aspectFill"
+              @error="onGoodsImgError(order, i)"
             />
             <view class="goods-info">
               <view class="goods-name">{{ item.goodsName || item.productName }}</view>
@@ -179,8 +180,8 @@ export default {
         { name: '已关闭', status: 'closed', badge: 0 }
       ],
       orderList: [],
-      storeLogo: '/static/img/store-default.png',
-      defaultGoodsImg: '/static/img/goods-default.png',
+      storeLogo: '/static/img/store-icon.png',
+      defaultGoodsImg: this.$utils.GOODS_IMAGE_PLACEHOLDER || '/static/img/logo.png',
       loading: false,
       refreshing: false,
       page: 1,
@@ -679,9 +680,18 @@ export default {
     
     // 查看配送信息
     viewDelivery(order) {
+      const mid = order.merchantUserId ? `&merchantUserId=${order.merchantUserId}` : ''
       uni.navigateTo({
-        url: `/pages/order/detail?id=${order.id}&tab=delivery`
+        url: `/pages/order/detail?id=${order.id}&tab=delivery${mid}`
       })
+    },
+
+    // 商品图加载失败（如历史失效图片域名）回退占位图
+    onGoodsImgError(order, index) {
+      const item = order && order.items && order.items[index]
+      if (item && item.goodsImg !== this.defaultGoodsImg) {
+        this.$set(item, 'goodsImg', this.defaultGoodsImg)
+      }
     },
     
     // 去评价

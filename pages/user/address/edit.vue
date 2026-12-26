@@ -80,6 +80,19 @@
         ></textarea>
       </view>
 
+      <!-- 定位坐标（用于配送范围校验） -->
+      <view class="form-item">
+        <view class="coord-header">
+          <text class="form-label">定位坐标</text>
+          <text class="coord-btn" @click="getCurrentLocation">获取当前位置</text>
+        </view>
+        <view class="coord-inputs">
+          <input class="form-input" type="digit" v-model="form.latitude" placeholder="纬度，如 39.9264" />
+          <input class="form-input" type="digit" v-model="form.longitude" placeholder="经度，如 116.6179" />
+        </view>
+        <text class="coord-tip">填写后可准确判断是否在门店配送范围内</text>
+      </view>
+
       <!-- 设为默认地址 -->
       <view class="form-item default-item" @click="toggleDefault">
         <text class="form-label">默认地址</text>
@@ -109,7 +122,9 @@ export default {
         area: '', // 区/县名称
         areaId: '', // 区/县ID（对接后端）
         detailAddress: '', // 详细地址
-        isDefault: "0" // 是否默认地址
+        isDefault: "0", // 是否默认地址
+        latitude: '', // 纬度（配送范围校验用）
+        longitude: '' // 经度（配送范围校验用）
       },
       // 地区选择器相关
       provinceList: [], // 省级列表（从后端拉取）
@@ -309,7 +324,9 @@ export default {
           area: data.area || '', // 区名称
           areaId: data.areaId || '', // 区ID
           detailAddress: data.detailAddress || '',
-          isDefault: data.isDefault == 1
+          isDefault: data.isDefault == 1,
+          latitude: data.latitude != null ? String(data.latitude) : '',
+          longitude: data.longitude != null ? String(data.longitude) : ''
         };
 
         // 编辑模式：回显省市区选择器
@@ -379,6 +396,23 @@ export default {
     },
 
     /**
+     * 获取当前位置作为地址坐标
+     */
+    getCurrentLocation() {
+      uni.getLocation({
+        type: 'gcj02',
+        success: (res) => {
+          this.form.latitude = String(res.latitude);
+          this.form.longitude = String(res.longitude);
+          uni.showToast({ title: '已获取定位坐标', icon: 'success' });
+        },
+        fail: () => {
+          uni.showToast({ title: '定位失败，可手动填写经纬度', icon: 'none' });
+        }
+      });
+    },
+
+    /**
      * 保存地址
      */
     async saveAddress() {
@@ -388,6 +422,17 @@ export default {
       try {
         let res;
         const submitData = { ...this.form };
+        // 空坐标不提交，避免触发后端数字校验
+        if (submitData.latitude !== '' && !isNaN(Number(submitData.latitude))) {
+          submitData.latitude = Number(submitData.latitude);
+        } else {
+          delete submitData.latitude;
+        }
+        if (submitData.longitude !== '' && !isNaN(Number(submitData.longitude))) {
+          submitData.longitude = Number(submitData.longitude);
+        } else {
+          delete submitData.longitude;
+        }
         
         if (this.isEdit) {
           // 编辑地址：携带ID+地区ID
@@ -538,6 +583,38 @@ export default {
    font-size: 30rpx;
    color: #17181c;
  }
+
+/* 定位坐标 */
+.coord-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.coord-header .form-label {
+  margin-bottom: 0;
+}
+.coord-btn {
+  font-size: 26rpx;
+  color: #ff5d3a;
+  font-weight: 600;
+}
+.coord-inputs {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 16rpx;
+}
+.coord-inputs .form-input {
+  flex: 1;
+  padding: 12rpx 16rpx;
+  background: #f6f7f9;
+  border-radius: 12rpx;
+  font-size: 26rpx;
+}
+.coord-tip {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #a6abb5;
+}
 
 /* 默认地址项 */
 .default-item {

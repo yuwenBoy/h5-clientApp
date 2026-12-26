@@ -30,10 +30,10 @@
  						</swiper-item>
  					</swiper>
 
-					<scroll-view class="category-scroll" scroll-x="true" scroll-with-animation>
+					<scroll-view class="category-scroll" scroll-x="true" scroll-with-animation v-if="categoryTabs.length">
 						<view class="category-nav">
-							<view class="category-item" v-for="(item, index) in categoryList" :key="item.id || index" @click="categoryClick(item)">
-								<image class="category-icon" :src="item.icon" mode="aspectFill" :lazy-load="true" />
+							<view class="category-item" v-for="(item, index) in categoryTabs" :key="item.id" @click="categoryClick(item, index + 1)">
+								<image class="category-icon" :src="categoryIcon" mode="aspectFill" :lazy-load="true" />
 								<text class="category-name">{{ item.name }}</text>
 							</view>
 						</view>
@@ -85,6 +85,7 @@
 											<text class="store-name">{{ store.storeName }}</text>
 											<text class="store-status status-open" v-if="store.business_status==='营业中'">营业中</text>
 											<text class="store-status status-closed" v-else-if="store.business_status==='已打烊'">已打烊</text>
+											<text class="store-status status-no-hours" v-else-if="store.business_status==='未设置营业时间'">未设置营业时间</text>
 											<text class="store-status status-rest" v-else>{{ store.business_status }}</text>
 										</view>
 										<!-- 第二行：月售 + 评分 -->
@@ -175,17 +176,8 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 				{ image: BANNER_PLACEHOLDER },
 				{ image: BANNER_PLACEHOLDER }
 			],
-			categoryList: [
-				{ id: 1, name: "美食", icon: ICON_PLACEHOLDER },
-				{ id: 2, name: "超市", icon: ICON_PLACEHOLDER },
-				{ id: 3, name: "鲜花", icon: ICON_PLACEHOLDER },
-				{ id: 4, name: "药品", icon: ICON_PLACEHOLDER },
-				{ id: 5, name: "跑腿", icon: ICON_PLACEHOLDER },
-				{ id: 6, name: "水果", icon: ICON_PLACEHOLDER },
-				{ id: 7, name: "奶茶", icon: ICON_PLACEHOLDER },
-				{ id: 8, name: "更多", icon: ICON_PLACEHOLDER }
-			],
-			categoryTabs: [], // 经营范围二级分类
+			categoryIcon: ICON_PLACEHOLDER,
+			categoryTabs: [], // 经营范围二级分类（与下方筛选 tab 同源）
 			activeCategoryId: 0, // 当前选中的分类（0=全部）
 			tabScrollLeft: 0, // 分类 tab 横向滚动位置
 			scrollContentMinHeight: 0, // 保证短列表也有足够滚动距离，使 tab 能贴到搜索栏下方
@@ -1052,7 +1044,10 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 				});
 			});
 		},
- 		categoryClick(item) { uni.navigateTo({ url: `/pages/home/category?id=${item.id}&name=${item.name}` }); },
+ 		// 点击顶部经营分类图标：直接按该分类筛选首页门店，不再跳转到旧模板页
+		categoryClick(item, index) {
+			this.onCategoryTabClick(item.id, index || 1);
+		},
  		toStoreDetail(store) {
  			this.$Router.push({ path: '/pages/home/storeDetail', query: { id: store.id } });
  		}
@@ -1427,6 +1422,10 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 				&.status-rest {
 					color: $app-text-secondary;
 					background: $app-bg;
+				}
+				&.status-no-hours {
+					color: #e68000;
+					background: #fff5e5;
 				}
 			}
 		}

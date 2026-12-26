@@ -68,11 +68,6 @@
 				"navigationBarTitleText": "提交订单"
 			}
 		}, {
-			"path": "pages/home/category",
-			"style": {
-				"navigationBarTitleText": "分类"
-			}
-		}, {
 			"path": "pages/order/list",
 			"style": {
 			  "navigationBarTitleText": "订单列表"

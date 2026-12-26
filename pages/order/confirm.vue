@@ -25,6 +25,12 @@
       </view>
     </view>
 
+    <!-- 配送范围提示 -->
+    <view class="delivery-tip" v-if="deliveryCheck === false">
+      <uni-icons type="info" size="16" color="#ff5d3a" />
+      <text>{{ deliveryCheckReason || '收货地址不在门店配送范围内，请更换地址' }}</text>
+    </view>
+
     <!-- 2. 送达时间 -->
     <view class="time-section" @click="selectTime">
       <view class="time-left">
@@ -254,6 +260,8 @@ export default {
        storeInfo: {}, // 从缓存取
        cartList: [],  // 从缓存取
        storeId: null,
+       deliveryCheck: null, // null=无需校验/未知，false=超出配送范围，true=可配送
+       deliveryCheckReason: '',
        deliveryFee: 0,
        discount: 0,
        couponDiscount: 0,
@@ -282,14 +290,20 @@ export default {
      },
      canSubmit() {
        // 起送价按商品金额判断（与服务端口径一致，不含配送费）
-       return parseFloat(this.goodsTotal) >= this.minOrderAmount && this.defaultAddress
+       return this.deliveryCheck !== false && parseFloat(this.goodsTotal) >= this.minOrderAmount && this.defaultAddress
      },
      submitBtnText() {
        if (!this.defaultAddress) return '请选择地址'
+       if (this.deliveryCheck === false) return '收货地址超出配送范围'
        if (parseFloat(this.goodsTotal) < this.minOrderAmount) {
          return `差¥${(this.minOrderAmount - parseFloat(this.goodsTotal)).toFixed(2)}起送`
        }
        return '立即支付'
+     }
+   },
+   watch: {
+     defaultAddress() {
+       this.checkDeliveryArea()
      }
    },
    onLoad(options) {
@@ -349,7 +363,9 @@ export default {
              name: first.receiver,
              phone: first.phone,
              detail: formatFullAddress(first),
-             isDefault: !!first.isDefault
+             isDefault: !!first.isDefault,
+             latitude: first.latitude,
+             longitude: first.longitude
            }
          }
        }
@@ -390,8 +406,37 @@ export default {
           this.storeInfo = { ...this.storeInfo, ...result.storeInfo }
           this.deliveryFee = this.storeInfo.delivery_fee || 0
           uni.setStorageSync(`storeInfo_${this.storeId}`, this.storeInfo)
+          this.checkDeliveryArea()
         }
       } catch (e) {}
+    },
+
+    // 校验当前收货地址是否在门店配送范围内，并同步配送费/起送价
+    // 注意：必须按「收货地址」坐标判断，不能用「当前定位」代替（两者往往不是同一个位置）
+    async checkDeliveryArea() {
+      if (!this.storeId || !this.defaultAddress) return
+      const pointLat = this.defaultAddress.latitude
+      const pointLng = this.defaultAddress.longitude
+      const payload = { storeId: this.storeId, addressId: this.defaultAddress.id }
+      if (pointLat && pointLng) {
+        payload.lat = Number(pointLat)
+        payload.lng = Number(pointLng)
+      }
+      try {
+        const { result } = await this.$request.post(this.$apis.index.checkDeliveryArea, payload)
+        if (!result) return
+        if (result.canDeliver) {
+          this.deliveryCheck = true
+          this.deliveryCheckReason = ''
+          this.deliveryFee = Number(result.deliveryFee) || 0
+          this.storeInfo = { ...this.storeInfo, min_order_amount: result.minOrderAmount }
+        } else {
+          this.deliveryCheck = false
+          this.deliveryCheckReason = result.reason || '收货地址不在门店配送范围内'
+        }
+      } catch (e) {
+        this.deliveryCheck = null
+      }
     },
 
      // 打开底部地址选择弹窗
@@ -406,7 +451,9 @@ export default {
          name: item.receiver,
          phone: item.phone,
          detail: formatFullAddress(item),
-         isDefault: !!item.isDefault
+         isDefault: !!item.isDefault,
+         latitude: item.latitude,
+         longitude: item.longitude
        }
        this.$refs.addressPopup.close()
      },
@@ -449,6 +496,8 @@ export default {
          addressName: this.defaultAddress.name,
          addressPhone: this.defaultAddress.phone,
          addressDetail: this.defaultAddress.detail,
+         lat: this.defaultAddress.latitude,
+         lng: this.defaultAddress.longitude,
          deliveryTime: this.selectedTime.text,
          storeId: this.storeInfo.id,
          storeName: this.storeInfo.name,
@@ -1208,5 +1257,16 @@ $primary: $app-primary;
       }
     }
   }
+}
+.delivery-tip {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin: 16rpx 24rpx 0;
+  padding: 18rpx 24rpx;
+  border-radius: 16rpx;
+  background: #fff2ee;
+  color: #ff5d3a;
+  font-size: 26rpx;
 }
 </style>

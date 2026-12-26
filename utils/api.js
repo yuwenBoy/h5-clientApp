@@ -5,6 +5,7 @@ const index = {
 	storeList:'/client/home/storeList', // 门店列表接口
 	storeDetail:'/client/home/storeDetail', // 门店详情
 	categoryList:'/client/home/categoryList', // 门店经营范围分类（二级分类）
+	checkDeliveryArea:'/client/home/checkDeliveryArea', // 检查收货地址是否在配送范围
 }
 
 // 商品相关接口

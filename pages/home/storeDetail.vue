@@ -23,9 +23,9 @@
 							<text class="sales">月售{{ storeInfo.monthly_sales || 999 }}</text>
 							<text class="time">{{ storeInfo.delivery_time || 30 }}分钟</text>
 						</view>
-						<view class="business-time" v-if="businessHoursSummaryText">
+						<view class="business-time">
 							<text class="time-label">营业时间：</text>
-							<text class="time-value">{{ businessHoursSummaryText }}</text>
+							<text class="time-value">{{ businessHoursSummaryText || '暂未设置' }}</text>
 							<text class="status-hint" v-if="!isBusinessOpen">（{{ storeStatusText }}）</text>
 						</view>
  					</view>
@@ -45,7 +45,7 @@
 			<!-- 门店休息提示条（淘宝闪购风格） -->
 			<view class="store-closed-notice" v-if="!isBusinessOpen">
 				<uni-icons type="info-filled" size="14" color="#ff5d3a" />
-				<text class="notice-text">门店{{ isStorePaused ? '休息中' : '已打烊' }}，营业时间 {{ businessHoursSummaryText }}</text>
+				<text class="notice-text">{{ closedNoticeText }}</text>
 			</view>
 
 		<!-- 3. 点餐Tab -->
@@ -176,6 +176,7 @@
 						<text class="hours-label">营业时间</text>
 						<view class="hours-list">
 							<view class="hours-item" v-for="(line, index) in businessHoursLines" :key="index">{{ line }}</view>
+							<view class="hours-item" v-if="!businessHoursLines.length">暂未设置营业时间，暂不可下单</view>
 						</view>
 					</view>
  					<view class="contact-row">
@@ -342,7 +343,8 @@
 			businessHoursLines() {
 				const weekly = this.storeInfo.business_hours_weekly
 				if (Array.isArray(weekly) && weekly.length) return weekly
-				const todayHours = this.formatHm(this.storeInfo.business_hours) || '09:00-22:00'
+				const todayHours = this.formatHm(this.storeInfo.business_hours)
+				if (!todayHours) return []
 				const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 				return [`${weekNames[new Date().getDay()]} ${todayHours}`]
 			},
@@ -378,10 +380,21 @@
  			canSubmit() {
  				return this.cartCount > 0 && parseFloat(this.cartPrice) >= this.minOrderAmount
  			},
+			// 非营业状态提示条文案（与三端口径统一）
+			closedNoticeText() {
+				if (this.storeStatusText === '未设置营业时间') {
+					return '门店暂未设置营业时间，暂不可下单'
+				}
+				const base = `门店${this.storeStatusText || '已打烊'}`
+				return this.businessHoursSummaryText
+					? `${base}，营业时间 ${this.businessHoursSummaryText}`
+					: base
+			},
 			submitBtnText() {
 				// 门店未营业时
 				if (!this.isBusinessOpen) {
-					return this.isStorePaused ? '门店休息中' : '门店已打烊'
+					if (this.storeStatusText === '未设置营业时间') return '暂不可下单'
+					return `门店${this.storeStatusText || '已打烊'}`
 				}
 				if (this.cartCount === 0) return '去结算'
 				if (parseFloat(this.cartPrice) < this.minOrderAmount) {
@@ -407,9 +420,9 @@
 				if (this.isBusinessOpen) return ''
 				if (this.isStorePaused) return '休息中'
 				const businessStatus = this.storeInfo.business_status
-				// 优先展示后端状态（如节假日“今日休息”）
+				// 优先展示后端状态（如“未设置营业时间”、节假日“今日休息”）
 				if (businessStatus && businessStatus !== '营业中') return businessStatus
-				return this.checkBusinessTime() ? '' : '已打烊'
+				return '已打烊'
 			},
 			// 门店状态样式类
 			storeStatusClass() {
@@ -498,8 +511,11 @@
 
 			// 显示门店休息中提示
 			showClosedToast() {
+				const title = this.storeStatusText === '未设置营业时间'
+					? '门店暂未设置营业时间，暂不可下单'
+					: `门店${this.storeStatusText || '已打烊'}`
 				uni.showToast({
-					title: `门店${this.isStorePaused ? '休息中' : '已打烊'}`,
+					title,
 					icon: 'none',
 					duration: 2000
 				});
@@ -509,10 +525,10 @@
 				return String(val || '').replace(/(\d{1,2}:\d{2}):\d{2}/g, '$1')
 			},
 
-			// 检查当前是否在营业时间内（支持逗号分隔的多时段）
+			// 检查当前是否在营业时间内（支持逗号分隔的多时段；未配置营业时间按不可下单处理）
 			checkBusinessTime() {
 				const raw = this.storeInfo.business_hours
-				if (!raw) return true
+				if (!raw) return false
 				
 				const now = new Date()
 				const currentHour = now.getHours()
@@ -540,7 +556,7 @@
 						return true
 					}
 				}
-				return parsedAny ? false : true
+				return false
 			},
 			
 			calcNoticeDuration() {
@@ -920,7 +936,9 @@
 					this.calcSectionTops()
 				} catch (e) {
 					console.error('获取门店详情失败', e)
-					this.loadError = '门店信息加载失败，请检查网络后重试'
+					// 优先展示后端返回的业务原因（如「门店配置中，暂未对外营业」）
+					const bizMsg = e && e.data && e.data.message
+					this.loadError = bizMsg || '门店信息加载失败，请检查网络后重试'
 				} finally {
 					// 数据加载完成后关闭骨架屏
 					this.pageLoading = false
