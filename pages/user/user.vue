@@ -48,6 +48,10 @@
 						<text class="stat-label">待发货</text>
 					</view>
 					<view class="stat-item" @click="toOrder(4)">
+						<text class="stat-num">{{ completedCount }}</text>
+						<text class="stat-label">已完成</text>
+					</view>
+					<view class="stat-item" @click="toOrder(5)">
 						<text class="stat-num">{{ closedCount }}</text>
 						<text class="stat-label">已关闭</text>
 					</view>
@@ -79,7 +83,7 @@
 					<view class="order-icon receiving"></view>
 					<text class="order-label">待收货</text>
 				</view>
-				<view class="order-item" @click="toOrder(4)">
+				<view class="order-item" @click="toOrder(5)">
 					<view class="order-icon closed"></view>
 					<text class="order-label">已关闭</text>
 				</view>
@@ -176,6 +180,9 @@
 			},
 			shippingCount() {
 				return (this.orderStats.pendingAccept || 0) + (this.orderStats.preparing || 0)
+			},
+			completedCount() {
+				return this.orderStats.completed || 0
 			},
 			closedCount() {
 				return this.orderStats.canceled || 0

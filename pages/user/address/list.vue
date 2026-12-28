@@ -398,6 +398,8 @@ export default {
               // 批量删除
               await this.$request.post(this.$apis.user.batchDeleteAddress || '/client/user/address/batchDelete', {
                 ids: this.selectedIds
+              }, {
+                header: { 'content-type': 'application/json' }
               })
               this.$utils.toast('删除成功')
               this.selectedIds = []

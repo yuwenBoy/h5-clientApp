@@ -189,6 +189,7 @@ export default {
         { name: '待付款', status: 0, badge: 0 },
         { name: '待发货', status: 'pendingShip', badge: 0 },
         { name: '待收货', status: 'pendingReceipt', badge: 0 },
+        { name: '已完成', status: 5, badge: 0 },
         { name: '已关闭', status: 'closed', badge: 0 }
       ],
       orderList: [],
@@ -389,7 +390,10 @@ export default {
           params.status = status
         }
         
-        const res = await this.$request.post(this.$apis.order.list, params)
+        // 用 JSON 提交，避免默认 form-urlencoded 下 statusList 数组被序列化成字符串导致后端过滤失效
+        const res = await this.$request.post(this.$apis.order.list, params, {
+          header: { 'content-type': 'application/json' }
+        })
         
         // 调试：打印接口返回数据
         
@@ -641,18 +645,23 @@ export default {
       })
     },
     
-    // 在线联系商家
+    // 在线联系商家 - 直接进入对应门店的聊天页面
     chatWithMerchant(order) {
-      const targetId = order.storeId || order.merchantId
-      const targetName = order.storeName || '商家'
+      const targetId = order.merchantUserId || order.storeId || order.merchantId
       if (!targetId) {
         uni.showToast({ title: '商家信息不存在', icon: 'none' })
         return
       }
-      
-      // 跳转到消息列表页面（与淘宝闪购一致）
-      uni.switchTab({
-        url: '/pages/im/index'
+      this.$Router.push({
+        path: '/pages/im/chat',
+        query: {
+          userId: targetId,
+          userName: encodeURIComponent(order.storeName || '商家'),
+          orderId: order.id,
+          isBusiness: true,
+          fromUserId: order.userId,
+          storeId: order.storeId || ''
+        }
       })
     },
     
