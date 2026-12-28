@@ -14,15 +14,20 @@
       </view>
     </view>
 
-    <!-- 空订单 -->
-    <view class="empty-box" v-if="orderList.length === 0 && !loading">
-      <image class="empty-img" src="/static/img/empty-order.png" mode="widthFix" />
-      <text class="empty-text">暂无订单</text>
-      <button class="empty-btn" @click="goStore">去点餐</button>
+    <!-- 首次加载骨架屏 -->
+    <order-list-skeleton v-if="loading && orderList.length === 0" />
+
+    <!-- 空订单 / 加载失败 -->
+    <view class="empty-box" v-else-if="!loading && orderList.length === 0">
+      <text class="empty-icon" v-if="loadError">⚠️</text>
+      <uni-icons v-else class="empty-icons" type="list" size="80" color="#dfe2e8" />
+      <text class="empty-text">{{ loadError ? '加载失败，请稍后重试' : '暂无订单' }}</text>
+      <button class="empty-btn" @click="loadError ? refreshList() : goStore">{{ loadError ? '重新加载' : '去点餐' }}</button>
     </view>
 
     <!-- 订单列表 -->
     <scroll-view 
+      v-if="orderList.length > 0"
       scroll-y 
       class="order-scroll" 
       @scrolltolower="loadMore"
@@ -168,7 +173,14 @@ const OrderStatusText = {
   [OrderStatus.REFUND_ALL_PART]: '已退款'
 }
 
+import OrderListSkeleton from '@/components/skeleton-screen/order-list-skeleton.vue'
+import uniIcons from '@/components/uni-icons/uni-icons.vue'
+
 export default {
+  components: {
+    OrderListSkeleton,
+    uniIcons
+  },
   data() {
     return {
       activeTab: 0,
@@ -182,7 +194,9 @@ export default {
       orderList: [],
       storeLogo: '/static/img/store-icon.png',
       defaultGoodsImg: this.$utils.GOODS_IMAGE_PLACEHOLDER || '/static/img/logo.png',
-      loading: false,
+      loading: true, // 首次进入先显示骨架屏，避免空状态闪现
+      requesting: false, // 防止重复/并发请求
+      loadError: false,
       refreshing: false,
       page: 1,
       pageSize: 10,
@@ -195,7 +209,10 @@ export default {
   
   onLoad(options) {
     // 检查登录状态
-    if (!this.checkLogin()) return
+    if (!this.checkLogin()) {
+      this.loading = false
+      return
+    }
     
     // 如果有传入tab参数，切换到对应tab
     if (options.tab !== undefined) {
@@ -320,6 +337,8 @@ export default {
     switchTab(index) {
       if (this.activeTab === index) return
       this.activeTab = index
+      this.orderList = []
+      this.loading = true
       this.refreshList()
     },
     
@@ -338,15 +357,17 @@ export default {
     
     // 加载更多
     loadMore() {
-      if (this.loading || this.noMore) return
+      if (this.requesting || this.noMore) return
       this.page++
       this.getOrderList(true)
     },
     
     // 获取订单列表
     async getOrderList(isLoadMore = false) {
-      if (this.loading) return
+      if (this.requesting) return
+      this.requesting = true
       this.loading = true
+      this.loadError = false
       
       try {
         const tabItem = this.tabList[this.activeTab]
@@ -371,7 +392,6 @@ export default {
         const res = await this.$request.post(this.$apis.order.list, params)
         
         // 调试：打印接口返回数据
-        console.log('订单列表接口返回:', res)
         
         // 兼容多种返回格式
         const isSuccess = res.code === 0 || res.code === 200 || res.success === true
@@ -392,7 +412,6 @@ export default {
             list = res
           }
           
-          console.log('解析后的订单列表:', list)
           
           // 根据标签进行前端过滤
           if (tabItem.status === 'pendingShip') {
@@ -472,8 +491,10 @@ export default {
         }
       } catch (e) {
         console.error('获取订单列表失败:', e)
+        this.loadError = true
         uni.showToast({ title: '获取订单失败', icon: 'none' })
       } finally {
+        this.requesting = false
         this.loading = false
         this.refreshing = false
       }
@@ -806,8 +827,12 @@ $primary: $app-primary;
   align-items: center;
   padding-top: 150rpx;
 
-  .empty-img {
-    width: 280rpx;
+  .empty-icon {
+    font-size: 100rpx;
+    margin-bottom: 30rpx;
+  }
+
+  .empty-icons {
     margin-bottom: 30rpx;
   }
 
@@ -819,12 +844,16 @@ $primary: $app-primary;
 
   .empty-btn {
     width: 240rpx;
-    height: 76rpx;
+    height: $app-btn-height;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
     background: $app-gradient-btn;
     color: #fff;
-    font-size: 28rpx;
+    font-size: $app-font-size-base;
     font-weight: 600;
-    border-radius: 999rpx;
+    border-radius: $app-btn-radius;
     border: none;
     box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
   }
@@ -1013,12 +1042,15 @@ $primary: $app-primary;
       gap: 16rpx;
 
       .order-btn {
-        height: 60rpx;
-        padding: 0 26rpx;
-        font-size: 24rpx;
-        border-radius: 999rpx;
+        height: $app-btn-height-sm;
+        padding: 0 24rpx;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 26rpx;
+        border-radius: $app-btn-radius;
         border: none;
-        line-height: 60rpx;
+        line-height: 1;
 
         &.line {
           background: #fff;

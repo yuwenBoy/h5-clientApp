@@ -30,9 +30,9 @@ $app-primary-soft: #fff3ed; // 主色浅底
 $app-accent: #ffae1f; // 评分/徽标金黄
 $app-bg: #f6f7f9;
 $app-card: #ffffff;
-$app-text: #17181c; // 主文字
-$app-text-secondary: #6e7480; // 次文字
-$app-text-tertiary: #a6abb5; // 弱文字
+$app-text: #262830; // 主文字（柔和深灰，避免纯黑生硬）
+$app-text-secondary: #6b7280; // 次文字
+$app-text-tertiary: #9ca3af; // 弱文字
 $app-line: #f0f1f4; // 分割线
 $app-success: #12b76a;
 $app-danger: #f04438;
@@ -41,6 +41,17 @@ $app-radius-md: 16rpx;
 $app-radius-sm: 12rpx;
 $app-shadow-card: 0 8rpx 24rpx rgba(23, 24, 28, 0.06);
 $app-shadow-float: 0 -6rpx 24rpx rgba(23, 24, 28, 0.06);
+
+/* 字体与按钮统一规范 */
+$app-font-size-sm: 24rpx;
+$app-font-size-base: 28rpx;
+$app-font-size-lg: 32rpx;
+$app-font-size-title: 34rpx;
+$app-btn-height-sm: 64rpx;
+$app-btn-height: 80rpx;
+$app-btn-height-lg: 88rpx;
+$app-btn-radius: 12rpx;
+$app-btn-radius-sm: 8rpx;
 
 
 /* 文字基本颜色 */

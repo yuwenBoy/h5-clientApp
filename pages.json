@@ -134,9 +134,8 @@
 				"navigationBarTitleText": "",
 				"enablePullDownRefresh": false
 			}
-
 		}, {
-			"path": "pages/user/address",
+			"path": "pages/user/settings",
 			"style": {
 				"navigationStyle": "custom"
 			}
@@ -144,12 +143,6 @@
 			"path": "pages/home/storeDetail",
 			"style": {
 				"navigationBarTitleText": "门店详情"
-			}
-		},
-		{
-			"path": "pages/home/order",
-			"style": {
-				"navigationBarTitleText": "我的订单"
 			}
 		},
 		{	
@@ -161,6 +154,12 @@
 		},
 		{
 			"path": "pages/home/city",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/home/category",
 			"style": {
 				"navigationStyle": "custom"
 			}

@@ -7,15 +7,11 @@ import { http } from 'utils/luch-request_1.0.6/index.js' // 全局挂载引入�
 import router from './router'
 import utils from './utils/utils.js'
 import apis from './utils/api'
-import pay from './utils/pay'
-import music from 'utils/music.js'
 Vue.prototype.$serverUrl = 'https://unidemo.dcloud.net.cn';
 
 Vue.prototype.$request = http
 Vue.prototype.$utils=utils;
 Vue.prototype.$apis=apis;
-Vue.prototype.$pay=pay;
-Vue.prototype.$music = music;
 Vue.config.productionTip = false
 //引入全局通用组件
 import MescrollUni from "@/components/mescroll-uni/mescroll-uni.vue"

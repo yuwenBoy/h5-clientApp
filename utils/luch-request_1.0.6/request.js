@@ -1,5 +1,4 @@
 import utils from '../utils.js'
-import router from '../../router/index.js'
 /**
  * Request 1.0.6
  * @Class Request
@@ -152,7 +151,6 @@ export default class Request {
 		options.getTask = options.getTask || this.config.getTask
 		// 1. 读取本地 token（优先用 options 中的自定义 token，没有则读缓存）
 		const token = utils.getStorage('token')
-		console.log('读取到的token:', token)
 		// 2. 有 token 则添加 Authorization 头（支持临时禁用：options.custom.noToken = true）
 		// 确保 header 是独立对象，避免污染全局配置
 		if (!options.header || options.header === this.config.header) {
@@ -164,12 +162,27 @@ export default class Request {
 		}
 		return new Promise((resolve, reject) => {
 			let next = true
+			let settled = false
+			let timeoutId = null
+			let requestTask = null
+			const settleResolve = (value) => {
+				if (settled) return
+				settled = true
+				if (timeoutId) clearTimeout(timeoutId)
+				resolve(value)
+			}
+			const settleReject = (err) => {
+				if (settled) return
+				settled = true
+				if (timeoutId) clearTimeout(timeoutId)
+				reject(err)
+			}
 			const cancel = (t = 'handle cancel', config = options) => {
 				const err = {
 					errMsg: t,
 					config: config
 				}
-				reject(err)
+				settleReject(err)
 				next = false
 			}
 
@@ -179,7 +192,13 @@ export default class Request {
 			}
 			if (!next) return
 			_config.data = utils.getRequestData(_config.data)
-			const requestTask = uni.request({
+			const timeout = _config.timeout || 15000
+			timeoutId = setTimeout(() => {
+				if (settled) return
+				if (requestTask && requestTask.abort) requestTask.abort()
+				settleReject({ errMsg: 'request:timeout', config: options })
+			}, timeout)
+			requestTask = uni.request({
 				url: Request.mergeUrl(_config.url, _config.baseUrl, _config.params),
 				data: _config.data,
 				header: _config.header,
@@ -198,11 +217,13 @@ export default class Request {
 					if (needLoading) {
 						uni.hideLoading()
 					}
-					if (response.errMsg === 'request:fail') {
-						router.replace({name: 'error'})
-					} else {
+					try {
+						if (!response || (response.errMsg && response.errMsg.indexOf('request:fail') === 0)) {
+							settleReject(response || { errMsg: 'request:fail', config: options })
+							return
+						}
 						//处理header中mix参数
-						if (response.header.hasOwnProperty('mix')) {
+						if (response.header && Object.prototype.hasOwnProperty.call(response.header, 'mix')) {
 							let mix = response.header.mix.split('').reverse().join('')
 							if (mix && mix.length > 2) {
 								utils.setStorage('mix', mix)
@@ -210,12 +231,14 @@ export default class Request {
 						}
 						response.config = handleRe
 						if (this.validateStatus(response.statusCode)) { // 成功
-							response = this.requestComFun(response)						
-							resolve(response)
+							response = this.requestComFun(response)
+							settleResolve(response)
 						} else {
 							response = this.requestComFail(response)
-							reject(response)
+							settleReject(response)
 						}
+					} catch (err) {
+						settleReject(err)
 					}
 				}
 			})

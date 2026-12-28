@@ -4,7 +4,7 @@
 		<view class="nav-bar">
 			<view class="nav-left">
 				<view class="nav-back" @click.stop="goBack">
-					<image class="back-icon" src="/static/img/back-icon.png" mode="widthFix"></image>
+					<image class="back-icon" src="/static/img/user/left.png" mode="widthFix"></image>
 				</view>
 				<text class="nav-title">选择收货地址</text>
 			</view>
@@ -67,7 +67,8 @@
 							</view>
 
 							<!-- 地址内容层 - 在上层，可滑动 -->
-							<view class="card-content" @touchstart="touchStart($event, index)" @touchmove="touchMove($event, index)"
+							<view class="card-content" :class="{ dragging: movingIndex === index }"
+								@touchstart="touchStart($event, index)" @touchmove="touchMove($event, index)"
 								@touchend="touchEnd($event, index)" @click="handleCardClick(item)"
 								:style="{ transform: `translateX(${item.translateX || 0}px)` }">
 								<view class="card-main">
@@ -178,8 +179,8 @@
 				addressList: [],
 				startX: 0,
 				startY: 0,
-				movingIndex: -1,
-				slideMaxWidth: 180
+				moveX: 0,
+				movingIndex: -1
 			};
 		},
 
@@ -561,11 +562,22 @@
 				});
 			},
 
+			rpxToPx(rpx) {
+				return rpx * uni.getSystemInfoSync().windowWidth / 750;
+			},
+
+			// 当前卡片操作按钮总宽度（默认地址只有「编辑/删除」2 个按钮）
+			getSlideMaxPx(item) {
+				const btnCount = item && item.isDefault ? 2 : 3;
+				return this.rpxToPx(btnCount * 120);
+			},
+
 			touchStart(e, index) {
 				const touch = e.touches[0];
 				this.startX = touch.clientX;
 				this.startY = touch.clientY;
 				this.movingIndex = index;
+				this.moveX = this.addressList[index].translateX || 0;
 
 				this.addressList.forEach((item, i) => {
 					if (i !== index && item.translateX !== 0) {
@@ -583,8 +595,8 @@
 
 				if (Math.abs(diffY) > Math.abs(diffX)) return;
 
-				const maxSlide = 180;
-				let translateX = Math.max(-maxSlide, Math.min(0, diffX));
+				const maxSlide = this.getSlideMaxPx(this.addressList[index]);
+				const translateX = Math.max(-maxSlide, Math.min(0, this.moveX + diffX));
 
 				this.$set(this.addressList[index], 'translateX', translateX);
 			},
@@ -593,9 +605,9 @@
 				if (this.movingIndex !== index) return;
 
 				const item = this.addressList[index];
-				const maxSlide = 180;
+				const maxSlide = this.getSlideMaxPx(item);
 
-				if (item.translateX < -maxSlide / 2) {
+				if (item.translateX < -maxSlide / 3) {
 					this.$set(item, 'translateX', -maxSlide);
 				} else {
 					this.$set(item, 'translateX', 0);
@@ -946,6 +958,11 @@
 				min-width: 0;
 				transition: transform 0.3s ease;
 				box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
+
+				// 拖动过程中取消过渡，避免跟手迟滞
+				&.dragging {
+					transition: none;
+				}
 			}
 
 			.card-main {
@@ -1217,7 +1234,7 @@
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			border-radius: 999rpx;
+			border-radius: $app-btn-radius;
 
 			&.add {
 				background: linear-gradient(135deg, #ff9a44 0%, #ff4e2b 100%);

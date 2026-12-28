@@ -82,7 +82,7 @@ export default {
 
 	.search-line {
 		height: 68rpx;
-		border-radius: 999rpx;
+		border-radius: $app-btn-radius;
 		@include skeleton-loading;
 	}
 }

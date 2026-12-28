@@ -93,7 +93,8 @@
 			};
 		},
 		mounted() {
-			this.mpwxTop = wx.getSystemInfoSync().statusBarHeight + 'px'
+			const info = uni.getSystemInfoSync()
+			this.mpwxTop = (info.statusBarHeight || 20) + 'px'
 			this.navHeight = this.$utils.checkUserSystem() ? '40px' : '48px'
 		},
 		methods: {
@@ -125,6 +126,12 @@
 			scrollTop: {
 				handler:function(val, oldval){
 					this.scroll = val
+					// 显式指定导航背景色时保持固定，不被滚动透明度覆盖
+					if (this.navBg && this.navBg !== 'transparent') {
+						this.background = this.navBg
+						this.navBorder = '0px solid #EDEDED'
+						return
+					}
 					let opacity = 0
 					let tabHeight = 120 // 滚动到tabHeight的时候头部透明度为1
 					if (this.scroll < tabHeight) {
@@ -231,15 +238,15 @@
 		max-width: 100%;
 		font-size: 32upx;
 		line-height: 1.4;
-		color: #17181C;
+		color: $app-text;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.black {
 		.back-icon {
-			background: url(../../static/img/back_icon.png) no-repeat;
-			background-size: 20upx 36upx;
+			background: url(../../static/img/user/left.png) no-repeat;
+			background-size: 36upx 36upx;
 			background-position: center;
 			width: 64upx;
 			height: 64upx;

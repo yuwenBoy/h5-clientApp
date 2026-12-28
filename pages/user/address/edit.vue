@@ -2,8 +2,12 @@
   <view class="address-edit-container">
     <!-- 顶部导航 -->
     <view class="nav-bar">
-      <text class="nav-back" @click="goBack">←</text>
-      <text class="nav-title">{{ isEdit ? '编辑地址' : '新增地址' }}</text>
+      <view class="nav-left">
+        <view class="nav-back" @click="goBack">
+          <image class="back-icon" src="/static/img/user/left.png" mode="widthFix"></image>
+        </view>
+        <text class="nav-title">{{ isEdit ? '编辑地址' : '新增地址' }}</text>
+      </view>
       <text class="nav-save" @click="saveAddress">保存</text>
     </view>
 
@@ -166,7 +170,6 @@ export default {
         const responseData = res.result || res;
         this.provinceList = responseData || [];
         
-        console.log('省级列表：', this.provinceList);
         
         if (this.provinceList.length > 0) {
           // 默认选中第一个省，加载对应市
@@ -193,7 +196,6 @@ export default {
         const responseData = res.data || res;
         this.cityList = responseData.result || [];
         
-        console.log('市级列表：', this.cityList);
         
         if (this.cityList.length > 0) {
           // 默认选中第一个市，加载对应区
@@ -222,7 +224,6 @@ export default {
         const responseData = res.data || res;
         this.areaList = responseData.result || [];
         
-        console.log('区级列表：', this.areaList);
         
         if (this.areaList.length > 0) {
           this.currentArea = this.areaList[0];
@@ -368,7 +369,6 @@ export default {
      */
     toggleDefault(e) {
 			this.form.isDefault = e.detail.value ? "1" :"0"
-			console.log(this.form.isDefault)
     },
 
     /**
@@ -483,29 +483,43 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 88rpx;
-  padding: 0 30rpx;
+  padding: calc(var(--status-bar-height) + 20rpx) 30rpx 20rpx;
   background: #fff;
-  border-bottom: 2rpx solid #f0f1f4;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 1rpx solid #f0f1f4;
+}
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
 }
 .nav-back {
-  font-size: 36rpx;
-  color: #17181c;
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.back-icon {
+  width: 36rpx;
+  height: 36rpx;
 }
 .nav-title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #17181c;
 }
 .nav-save {
-  font-size: 30rpx;
+  font-size: 28rpx;
   color: #ff5d3a;
   font-weight: 600;
 }
 
 /* 表单滚动区 */
 .form-scroll {
-  height: calc(100vh - 88rpx);
+  height: calc(100vh - 100rpx - var(--status-bar-height));
 }
 
 /* 表单项 */

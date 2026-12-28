@@ -8,13 +8,11 @@
 
     <view class="pay-list">
       <view class="pay-item" @click="pay('wechat')" v-if="platform === 'mp-weixin'">
-        <image class="icon" src="/static/wechat.png" mode="widthFix"></image>
         <text>微信支付</text>
         <view class="check"></view>
       </view>
 
       <view class="pay-item" @click="pay('alipay')" v-if="platform === 'mp-alipay'">
-        <image class="icon" src="/static/alipay.png" mode="widthFix"></image>
         <text>支付宝支付</text>
         <view class="check"></view>
       </view>
@@ -132,19 +130,18 @@ $primary: $app-primary;
   padding: 30rpx;
   font-size: 28rpx;
   color: $app-text;
-  .icon {
-    width: 48rpx;
-    height: 48rpx;
-    margin-right: 20rpx;
-  }
 }
 .pay-btn {
   margin-top: 48rpx;
-  height: 88rpx;
+  height: $app-btn-height-lg;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   background: $app-gradient-btn;
   color: #fff;
-  border-radius: 999rpx;
-  font-size: 32rpx;
+  border-radius: $app-btn-radius;
+  font-size: 30rpx;
   font-weight: 700;
   border: none;
   box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);

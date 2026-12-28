@@ -121,7 +121,7 @@
 					</view>
 					<uni-icons :size="16" color="#c9cdd4" type="arrowright" />
 				</view>
-				<view class="menu-item">
+				<view class="menu-item" @click="toSettings">
 					<view class="menu-left">
 						<view class="menu-icon setting">
 							<uni-icons :size="22" color="#fff" type="gear-filled" />
@@ -254,7 +254,7 @@
 						this.orderCount.pending = res.result.pending || 0
 					}
 				}).catch(err => {
-					console.log('获取订单统计失败', err)
+					console.error('获取订单统计失败', err)
 				})
 			},
 			fetchUserInfo() {
@@ -270,12 +270,17 @@
 						this.$utils.setStorage('userInfo', res)
 					}
 				}).catch(err => {
-					console.log('获取用户信息失败', err)
+					console.error('获取用户信息失败', err)
 				})
 			},
 			toMyInfo(e) {
 				this.$Router.push({
 					path: '/pages/user/address/list'
+				})
+			},
+			toSettings() {
+				this.$Router.push({
+					path: '/pages/user/settings'
 				})
 			},
 			toOrder(tabIndex = 0) {

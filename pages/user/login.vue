@@ -126,7 +126,6 @@ export default {
       // 如果有指定返回页面，则跳转到指定页面
       if (this.redirectUrl) {
         const decodedUrl = decodeURIComponent(this.redirectUrl)
-        console.log('登录成功，跳转到:', decodedUrl)
         
         // tabBar 页面使用 reLaunch，普通页面使用 navigateBack
         const tabPages = ['/pages/home/home', '/pages/order/list', '/pages/user/user', '/pages/cart/cart', '/pages/im/index']
@@ -418,7 +417,7 @@ export default {
     .code-btn {
       padding: 16rpx 20rpx;
       background: linear-gradient(135deg, #ff8e53 0%, #ff4e2b 100%);
-      border-radius: 999rpx;
+      border-radius: $app-btn-radius;
       margin-left: 16rpx;
       flex-shrink: 0;
       min-width: 140rpx;
@@ -448,9 +447,10 @@ export default {
   }
   
   .login-btn {
-    height: 96rpx;
+    height: $app-btn-height-lg;
+    line-height: 1;
     background: #ffe3da;
-    border-radius: 999rpx;
+    border-radius: $app-btn-radius;
     display: flex;
     align-items: center;
     justify-content: center;

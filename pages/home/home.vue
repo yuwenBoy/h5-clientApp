@@ -30,14 +30,12 @@
  						</swiper-item>
  					</swiper>
 
-					<scroll-view class="category-scroll" scroll-x="true" scroll-with-animation v-if="categoryTabs.length">
-						<view class="category-nav">
-							<view class="category-item" v-for="(item, index) in categoryTabs" :key="item.id" @click="categoryClick(item, index + 1)">
-								<image class="category-icon" :src="categoryIcon" mode="aspectFill" :lazy-load="true" />
-								<text class="category-name">{{ item.name }}</text>
-							</view>
+					<view class="category-grid" v-if="categoryTabs.length">
+						<view class="category-item" v-for="(item, index) in categoryTabs" :key="item.id" @click="categoryClick(item)">
+							<image class="category-icon" :src="categoryIcon(item, index)" mode="aspectFill" :lazy-load="true" />
+							<text class="category-name">{{ item.name }}</text>
 						</view>
-					</scroll-view>
+					</view>
 
 					<!-- 经营范围分类筛选 tab：粘性定位到搜索栏下方，点击自动滑动居中 -->
 					<view class="category-tab-sticky">
@@ -70,58 +68,9 @@
 					<view class="store-section">
 						<view class="store-list-wrapper">
 							<view class="store-list" v-if="storeList.length > 0">
-								<view class="store-card" :class="storeViewMode === 'detail' ? 'store-card-detail' : 'store-card-simple'"
-									v-for="(store, index) in storeList" :key="store.id" @click="toStoreDetail(store)">
-									<!-- 左侧图片 -->
-									<view class="store-card-image-wrap">
-										<image class="store-image"
-											:src="(!store._avatarError && store.avatarImg) ? $utils.processImageUrl(store.avatarImg) : '/static/logo.png'"
-											mode="aspectFill" :lazy-load="true" @error="$set(store, '_avatarError', true)" />
-									</view>
-									<!-- 右侧信息 -->
-									<view class="store-card-info">
-										<!-- 第一行：商家名称 + 状态 -->
-										<view class="store-row-1">
-											<text class="store-name">{{ store.storeName }}</text>
-											<text class="store-status status-open" v-if="store.business_status==='营业中'">营业中</text>
-											<text class="store-status status-closed" v-else-if="store.business_status==='已打烊'">已打烊</text>
-											<text class="store-status status-no-hours" v-else-if="store.business_status==='未设置营业时间'">未设置营业时间</text>
-											<text class="store-status status-rest" v-else>{{ store.business_status }}</text>
-										</view>
-										<!-- 第二行：月售 + 评分 -->
-										<view class="store-row-2">
-											<text class="row-text">月售{{ store.monthly_sales || 0 }}</text>
-											<text class="rating-star">★</text>
-											<text class="rating-num">{{ store.rating || 5.0 }}</text>
-										</view>
-										<!-- 第三行：起送 · 配送（左） | 距离 · 送达时间（右） -->
-										<view class="store-row-3">
-											<view class="row-left">
-												<text class="price-item">起送¥{{ store.min_order_amount || 0 }}</text>
-												<text class="price-divider">·</text>
-												<text class="price-item">配送约¥{{ store.delivery_fee || 0 }}</text>
-											</view>
-											<view class="row-right">
-												<text class="meta-item">{{ store.distanceText || '未知' }}</text>
-												<text class="meta-divider">·</text>
-												<text class="meta-item highlight">{{ store.delivery_time || 30}}分钟</text>
-											</view>
-										</view>
-									</view>
-								<!-- 展开样式：门店热销商品预览 -->
-								<view class="store-goods-row"
-									v-if="storeViewMode === 'detail' && storeProducts[store.id] && storeProducts[store.id].length">
-										<view class="store-goods-item" v-for="goods in storeProducts[store.id]" :key="goods.productId"
-											@click.stop="toStoreDetail(store)">
-											<image class="store-goods-img" :src="$utils.processImageUrl(goods.img) || $utils.GOODS_IMAGE_PLACEHOLDER" mode="aspectFill" :lazy-load="true" />
-											<text class="store-goods-name">{{ goods.name }}</text>
-											<view class="store-goods-bottom">
-												<text class="store-goods-price">¥{{ goods.defaultSpec ? goods.defaultSpec.price : goods.original }}</text>
-												<view class="store-goods-add">+</view>
-											</view>
-										</view>
-									</view>
-								</view>
+								<store-card v-for="store in storeList" :key="store.id"
+									:store="store" :products="storeProducts[store.id]" :mode="storeViewMode"
+									@tap="toStoreDetail(store)" @enter-store="toStoreDetail(store, true)" />
 							</view>
 							<view class="empty-box" v-if="storeList.length === 0 && isLoaded">
 								<view class="empty-icon-wrap">
@@ -141,6 +90,7 @@
  <script>
  import MescrollMixin from "@/components/mescroll-uni/mescroll-mixins.js";
  import HomeSkeleton from "@/components/skeleton-screen/home-skeleton.vue";
+ import StoreCard from "@/components/store-card/store-card.vue";
  // 默认兜底坐标（北京天安门）
 const DEFAULT_LAT = 39.9042;
 const DEFAULT_LNG = 116.4074;
@@ -159,13 +109,17 @@ function extractCityKey(text) {
 const BANNER_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" width="750" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset="1" stop-color="#ff5d3a"/></linearGradient></defs><rect width="750" height="300" fill="url(#g)"/></svg>'
 );
-const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-	'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="28" fill="#fff1eb"/><circle cx="60" cy="60" r="22" fill="#ffb59f"/></svg>'
-);
+const CATEGORY_COLORS = ['#ff8e53', '#ff6b6b', '#ffb547', '#7bc96f', '#5aa9e6', '#a78bfa', '#f472b6', '#38bdf8', '#f97316', '#22c55e'];
+function makeCategoryIcon(name, index) {
+	const color = CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+	const char = String(name || '分').trim().slice(0, 1);
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="0.18"/><stop offset="1" stop-color="${color}" stop-opacity="0.45"/></linearGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/><text x="60" y="72" text-anchor="middle" font-size="48" font-weight="600" fill="${color}" font-family="sans-serif">${char}</text></svg>`;
+	return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
  
  export default {
  	mixins: [MescrollMixin],
- 	components: { HomeSkeleton },
+ 	components: { HomeSkeleton, StoreCard },
  	data() {
 		return {
 			pageLoading: true,
@@ -176,7 +130,6 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 				{ image: BANNER_PLACEHOLDER },
 				{ image: BANNER_PLACEHOLDER }
 			],
-			categoryIcon: ICON_PLACEHOLDER,
 			categoryTabs: [], // 经营范围二级分类（与下方筛选 tab 同源）
 			activeCategoryId: 0, // 当前选中的分类（0=全部）
 			tabScrollLeft: 0, // 分类 tab 横向滚动位置
@@ -191,7 +144,8 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 			canHideSkeleton: false, // 是否可以隐藏骨架屏
 			waitForSkeletonThenComplete: false, // 是否等待骨架屏时间后完成定位
 			firstLocationSet: false, // 标记是否是首次设置位置
-			pendingStoreRefresh: false
+			pendingStoreRefresh: false,
+			lastStoreNavTime: 0
 		};
 	},
 		onLoad() {
@@ -1035,7 +989,7 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 					const goods = [];
 					categories.forEach(group => {
 						(group.goods || []).forEach(g => {
-							if (goods.length < 4) goods.push(g);
+							if (goods.length < 16) goods.push(g);
 						});
 					});
 					this.$set(this.storeProducts, store.id, goods);
@@ -1044,13 +998,28 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 				});
 			});
 		},
- 		// 点击顶部经营分类图标：直接按该分类筛选首页门店，不再跳转到旧模板页
-		categoryClick(item, index) {
-			this.onCategoryTabClick(item.id, index || 1);
+		// 分类图标：后端未提供图片字段时按名称生成柔和色块圆形图标
+		categoryIcon(item, index) {
+			if (item && (item.icon || item.image)) return item.icon || item.image;
+			return makeCategoryIcon(item && item.name, index);
 		},
- 		toStoreDetail(store) {
- 			this.$Router.push({ path: '/pages/home/storeDetail', query: { id: store.id } });
- 		}
+		// 点击分类宫格：进入分类门店页（按项目惯例编码中文，并缓存一份用于兜底）
+		categoryClick(item) {
+			const categoryName = item.name || '';
+			try {
+				uni.setStorageSync('categoryNav', { id: item.id, name: categoryName });
+			} catch (e) {}
+			this.$Router.push({
+				path: '/pages/home/category',
+				query: { id: item.id, name: encodeURIComponent(categoryName) }
+			});
+		},
+		toStoreDetail(store, force) {
+			const now = Date.now();
+			if (!force && now - this.lastStoreNavTime < 500) return;
+			this.lastStoreNavTime = now;
+			this.$Router.push({ path: '/pages/home/storeDetail', query: { id: store.id } });
+		}
  	}
  };
  </script>
@@ -1171,32 +1140,42 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
  			height: 100%;
  		}
  	}
- 	.category-scroll {
- 		background: transparent;
- 	}
- 	.category-nav {
- 		display: flex;
- 		padding: 28rpx 12rpx 4rpx;
- 		.category-item {
- 			flex-shrink: 0;
- 			width: 148rpx;
- 			text-align: center;
- 			.category-icon {
- 				width: 88rpx;
- 				height: 88rpx;
- 				border-radius: 50%;
- 				border: 4rpx solid #fff;
- 				background: #fff;
- 				box-shadow: 0 6rpx 16rpx rgba(23, 24, 28, 0.06);
- 			}
- 			.category-name {
- 				margin-top: 12rpx;
- 				font-size: 24rpx;
- 				color: $app-text-secondary;
- 				font-weight: 500;
- 			}
- 		}
- 	}
+	// 分类宫格：一行五个，图片在上、名称在下
+	.category-grid {
+		display: flex;
+		flex-wrap: wrap;
+		padding: 28rpx 12rpx 20rpx;
+		background: #fff;
+		.category-item {
+			width: 20%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			text-align: center;
+			margin-bottom: 20rpx;
+			&:active {
+				opacity: 0.7;
+			}
+			.category-icon {
+				width: 88rpx;
+				height: 88rpx;
+				border-radius: 50%;
+				background: #fff;
+				box-shadow: 0 6rpx 16rpx rgba(23, 24, 28, 0.06);
+			}
+			.category-name {
+				margin-top: 10rpx;
+				max-width: 100%;
+				font-size: 22rpx;
+				line-height: 1.3;
+				color: $app-text-secondary;
+				font-weight: 500;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+		}
+	}
 	// 分类 tab：粘性吸附在搜索栏下方，横向平铺文字 + 右侧全部分类入口
 	.category-tab-sticky {
 		position: sticky;
@@ -1297,200 +1276,7 @@ const ICON_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponen
 	}
 	.store-list {
 		padding: 12rpx 0 0;
-		.store-card {
-			display: flex;
-			background: $app-card;
-			border-radius: 0;
-			padding: 24rpx;
-			margin-bottom: 16rpx;
-			border: none;
-			box-shadow: none;
-			transition: transform 0.15s ease;
-			&:active {
-				transform: scale(0.985);
-			}
-		}
-		.store-card:last-child {
-			margin-bottom: 0;
-		}
-		// 展开样式：上方门店信息 + 下方横向商品预览
-		.store-card-detail {
-			flex-wrap: wrap;
-			padding-bottom: 20rpx;
-		}
-		.store-goods-row {
-			display: flex;
-			width: 100%;
-			flex-basis: 100%;
-			margin-top: 20rpx;
-			padding-top: 16rpx;
-			border-top: 1rpx solid $app-line;
-			overflow-x: auto;
-			white-space: nowrap;
-		}
-		.store-goods-item {
-			flex-shrink: 0;
-			width: 156rpx;
-			margin-right: 16rpx;
-			.store-goods-img {
-				width: 156rpx;
-				height: 156rpx;
-				border-radius: 10rpx;
-				background: $app-bg;
-			}
-			.store-goods-name {
-				display: block;
-				margin-top: 8rpx;
-				font-size: 22rpx;
-				color: $app-text;
-				white-space: nowrap;
-				overflow: hidden;
-				text-overflow: ellipsis;
-			}
-			.store-goods-bottom {
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				margin-top: 6rpx;
-			}
-			.store-goods-price {
-				font-size: 24rpx;
-				font-weight: 700;
-				color: $app-primary;
-			}
-			.store-goods-add {
-				width: 36rpx;
-				height: 36rpx;
-				border-radius: 50%;
-				background: $app-gradient;
-				color: #fff;
-				font-size: 26rpx;
-				line-height: 36rpx;
-				text-align: center;
-			}
-		}
-		.store-card-image-wrap {
-			position: relative;
-			width: 184rpx;
-			height: 184rpx;
-			flex-shrink: 0;
-			border-radius: 12rpx;
-			overflow: hidden;
-			background: $app-bg;
-		}
- 		.store-image {
-			width: 100%;
-			height: 100%;
-			border-radius: 12rpx;
-		}
-		.store-card-info {
-			flex: 1;
-			min-width: 0;
-			margin-left: 20rpx;
-			display: flex;
-			flex-direction: column;
-			justify-content: space-between;
-			padding: 4rpx 0;
-		}
-		// 第一行：商家名称 + 状态
-		.store-row-1 {
-			display: flex;
-			align-items: center;
-			.store-name {
-				font-size: 30rpx;
-				font-weight: 700;
-				color: $app-text;
-				white-space: nowrap;
-				overflow: hidden;
-				text-overflow: ellipsis;
-				flex: 1;
-			}
-			.store-status {
-				font-size: 20rpx;
-				padding: 4rpx 14rpx;
-				border-radius: 999rpx;
-				margin-left: 12rpx;
-				flex-shrink: 0;
-				&.status-open {
-					color: $app-primary;
-					background: $app-primary-soft;
-				}
-				&.status-closed {
-					color: $app-text-tertiary;
-					background: $app-bg;
-				}
-				&.status-rest {
-					color: $app-text-secondary;
-					background: $app-bg;
-				}
-				&.status-no-hours {
-					color: #e68000;
-					background: #fff5e5;
-				}
-			}
-		}
-		// 第二行：月售 + 评分
-		.store-row-2 {
-			display: flex;
-			align-items: center;
-			margin-top: 6rpx;
-			.row-text {
-				font-size: 22rpx;
-				color: $app-text-tertiary;
-				margin-right: 12rpx;
-			}
-			.rating-star {
-				font-size: 20rpx;
-				color: $app-accent;
-				margin-right: 2rpx;
-			}
-			.rating-num {
-				font-size: 22rpx;
-				color: $app-accent;
-				font-weight: 700;
-			}
-		}
-		// 第三行：左对齐 + 右对齐
-		.store-row-3 {
-			display: flex;
-			align-items: flex-end;
-			justify-content: space-between;
-			margin-top: 8rpx;
-			.row-left {
-				display: flex;
-				align-items: center;
-				.price-item {
-					font-size: 22rpx;
-					color: $app-text-secondary;
-				}
-				.price-divider {
-					font-size: 22rpx;
-					color: $app-line;
-					margin: 0 6rpx;
-				}
-			}
-			.row-right {
-				display: flex;
-				align-items: center;
-				.meta-item {
-					font-size: 22rpx;
-					color: $app-text-tertiary;
-					&.highlight {
-						color: $app-primary;
-						font-weight: 600;
-					}
-					&.closed {
-						color: $app-danger;
-					}
-				}
-				.meta-divider {
-					font-size: 22rpx;
-					color: $app-line;
-					margin: 0 6rpx;
-				}
-			}
-		}
- 	}
+	}
 	.empty-box {
 		display: flex;
 		flex-direction: column;

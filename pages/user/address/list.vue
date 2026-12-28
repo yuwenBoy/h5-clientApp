@@ -4,7 +4,7 @@
     <view class="nav-bar">
       <view class="nav-left">
         <view class="nav-back" @click.stop="goBack">
-          <image class="back-icon" src="/static/img/back-icon.png" mode="widthFix"></image>
+          <image class="back-icon" src="/static/img/user/left.png" mode="widthFix"></image>
         </view>
         <text class="nav-title">收货地址</text>
       </view>
@@ -16,12 +16,15 @@
       </view>
     </view>
 
+    <!-- 加载骨架屏 -->
+    <address-list-skeleton v-if="loading" />
+
     <!-- 地址列表 -->
     <scroll-view 
       scroll-y 
       class="address-scroll" 
       :class="{ 'has-list': addressList.length }"
-      v-if="addressList.length"
+      v-else-if="addressList.length"
       @click.stop
     >
       <view class="address-list">
@@ -49,6 +52,7 @@
           
           <!-- 地址内容层 - 在上层，可滑动 -->
           <view class="card-content"
+            :class="{ dragging: movingIndex === index }"
             @touchstart="touchStart($event, index)"
             @touchmove="touchMove($event, index)"
             @touchend="touchEnd($event, index)"
@@ -87,17 +91,17 @@
       </view>
     </scroll-view>
 
-    <!-- 空状态 -->
-    <view class="empty-state" v-else>
+    <!-- 空状态 / 加载失败 -->
+    <view class="empty-state" v-else-if="!loading">
       <view class="empty-illustration">
         <view class="empty-bg">
           <uni-icons type="location" size="80" color="#dfe2e8"></uni-icons>
         </view>
       </view>
-      <text class="empty-title">暂无收货地址</text>
-      <text class="empty-desc">添加地址后可以快速下单，享受便捷服务</text>
-      <view class="empty-btn" @click="goAddAddress">
-        <text class="empty-btn-text">添加新地址</text>
+      <text class="empty-title">{{ loadError ? '加载失败' : '暂无收货地址' }}</text>
+      <text class="empty-desc">{{ loadError ? '请检查网络后重试' : '添加地址后可以快速下单，享受便捷服务' }}</text>
+      <view class="empty-btn" @click="loadError ? getAddressList() : goAddAddress">
+        <text class="empty-btn-text">{{ loadError ? '重新加载' : '添加新地址' }}</text>
       </view>
     </view>
 
@@ -119,10 +123,19 @@
 </template>
 
 <script>
+import AddressListSkeleton from '@/components/skeleton-screen/address-list-skeleton.vue'
+
 export default {
+  components: {
+    AddressListSkeleton
+  },
   data() {
     return {
       addressList: [],
+      loading: true, // 首次进入先显示骨架屏，避免空状态闪现
+      requesting: false, // 防止重复请求
+      hasLoaded: false, // 区分首次进入与从编辑页返回
+      loadError: false,
       fromOrder: false,
       movingIndex: -1,
       startX: 0,
@@ -133,22 +146,19 @@ export default {
       selectedIds: [] // 选中的地址ID列表
     };
   },
-  computed: {
-    // 根据是否有默认地址按钮计算总滑动宽度
-    slideMaxWidth() {
-      // 3个按钮 * 120rpx = 360rpx, 或者 2个按钮 = 240rpx
-      return 360;
-    }
-  },
   onLoad(options) {
     this.fromOrder = options.from === 'order'
     this.fromHome = options.from === 'home'
     // 检查登录状态
-    if (!this.checkLogin()) return
+    if (!this.checkLogin()) {
+      this.loading = false
+      return
+    }
     this.getAddressList();
   },
   onShow() {
-    // 只在已登录时刷新列表
+    // 首次进入已由 onLoad 加载，避免重复请求；从新增/编辑地址返回时刷新
+    if (!this.hasLoaded) return
     const token = this.$utils.getStorage('token')
     if (token && token !== '{}') {
       this.getAddressList();
@@ -213,6 +223,12 @@ export default {
       return rpx * windowWidth / 750
     },
 
+    // 当前卡片操作按钮总宽度（默认地址只有「编辑/删除」2 个按钮）
+    getSlideMaxPx(item) {
+      const btnCount = item && item.isDefault ? 2 : 3
+      return this.rpxToPx(btnCount * 120)
+    },
+
     // 触摸移动
     touchMove(e, index) {
       if (this.movingIndex !== index) return
@@ -226,7 +242,7 @@ export default {
       if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
         // 左右滑动
         let translateX = this.moveX + deltaX
-        const maxSlide = this.rpxToPx(this.slideMaxWidth)
+        const maxSlide = this.getSlideMaxPx(this.addressList[index])
         
         // 限制滑动范围
         if (translateX > 0) {
@@ -243,7 +259,7 @@ export default {
     touchEnd(e, index) {
       const item = this.addressList[index]
       const translateX = item.translateX || 0
-      const maxSlide = this.rpxToPx(this.slideMaxWidth)
+      const maxSlide = this.getSlideMaxPx(item)
       
       // 根据滑动距离决定是否展开或收起
       if (translateX < -maxSlide / 3) {
@@ -305,14 +321,25 @@ export default {
     },
 
     async getAddressList() {
+      if (this.requesting) return
+      this.requesting = true
+      // 仅首次加载显示骨架屏，刷新/下拉刷新时保留现有列表
+      this.loading = !this.hasLoaded
+      this.loadError = false
       try {
         const res = await this.$request.post(this.$apis.user.getAddressList);
-        this.addressList = (res.result || []).map(item => ({
+        const list = res && Array.isArray(res.result) ? res.result : []
+        this.addressList = list.map(item => ({
           ...item,
           translateX: 0
         }));
+        this.hasLoaded = true
       } catch (error) {
+        this.loadError = true
         this.$utils.toast('获取地址失败');
+      } finally {
+        this.requesting = false
+        this.loading = false
       }
     },
 
@@ -601,6 +628,11 @@ export default {
     transition: transform 0.3s ease;
     box-shadow: $app-shadow-card;
 
+    // 拖动过程中取消过渡，避免跟手迟滞
+    &.dragging {
+      transition: none;
+    }
+
     .card-main {
       flex: 1;
       min-width: 0;
@@ -707,12 +739,13 @@ export default {
 
   .empty-btn {
     width: 400rpx;
-    height: 88rpx;
+    height: $app-btn-height-lg;
     background: $app-gradient-btn;
-    border-radius: 999rpx;
+    border-radius: $app-btn-radius;
     display: flex;
     align-items: center;
     justify-content: center;
+    line-height: 1;
     box-shadow: 0 8rpx 24rpx rgba(255, 93, 58, 0.3);
 
     &:active {
@@ -720,7 +753,7 @@ export default {
     }
 
     .empty-btn-text {
-      font-size: 30rpx;
+      font-size: $app-font-size-base;
       color: #fff;
       font-weight: 600;
     }
@@ -782,13 +815,14 @@ export default {
   }
 
   .delete-btn {
-    height: 76rpx;
-    padding: 0 44rpx;
+    height: $app-btn-height;
+    padding: 0 40rpx;
     background: $app-danger;
-    border-radius: 999rpx;
+    border-radius: $app-btn-radius;
     display: flex;
     align-items: center;
     justify-content: center;
+    line-height: 1;
 
     &.disabled {
       background: #d9dce1;

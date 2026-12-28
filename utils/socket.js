@@ -101,7 +101,6 @@ function createSocket(io, url, uid) {
     });
   }
 
-  console.log('WebSocket初始化完成，命名空间: /chat');
   return newSocket;
 }
 
@@ -116,7 +115,6 @@ const socketClient = {
     if (socket && socket.connected) {
       userId = uid;
       socket.auth = { token: utils.getStorage('token') };
-      console.log('WebSocket已连接，无需重新初始化');
       return;
     }
 
@@ -153,7 +151,6 @@ const socketClient = {
    */
   send(event, data) {
     if (socket) {
-      console.log(`📤 WebSocket发送消息: event=${event}, data=${JSON.stringify(data)}`);
       socket.emit(event, data);
     } else {
       console.error('WebSocket未连接');

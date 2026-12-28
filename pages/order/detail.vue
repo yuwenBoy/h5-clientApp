@@ -3,7 +3,7 @@
 		<!-- 顶部导航栏 -->
 		<view class="nav-bar" :class="{ 'nav-scrolled': scrolled }">
 			<view class="nav-back" @click="goBack">
-				<text class="back-icon">←</text>
+				<image class="back-icon" src="/static/img/user/left.png" mode="widthFix"></image>
 			</view>
 			<text class="nav-status" v-if="scrolled">订单{{ order.orderStatusText || getStatusText(order.orderStatus) }}</text>
 			<view class="nav-right"></view>
@@ -195,7 +195,7 @@
 				orderId: null,
 				merchantUserId: null,
 				loading: true,
-				storeLogo: '/static/img/store-default.png',
+				storeLogo: '/static/img/store-icon.png',
 				goodsPlaceholder: this.$utils.GOODS_IMAGE_PLACEHOLDER || '',
 				countdownText: '',
 				isWarning: false,
@@ -248,8 +248,8 @@
 			}
 		},
 		onLoad(options) {
-			// 使用 $Route 获取参数，兼容多种方式
-			const query = options || this.$Route?.query || {}
+			// 兼容扁平参数、options.query(JSON 字符串) 与 $Route.query 三种来源
+			const query = this.resolveOrderQuery(options)
 			this.orderId = query.id
 			this.merchantUserId = query.merchantUserId
 			if (this.orderId) {
@@ -262,13 +262,12 @@
 			}
 		},
 		mounted() {
-			// 使用 $Route 获取参数，兼容多种方式
-			const query = this.$Route?.query || {}
+			// onLoad 已处理参数；仅当仍未取到订单ID时再兜底读取一次
+			if (this.orderId) return
+			const query = this.resolveOrderQuery()
 			this.orderId = query.id
-			this.merchantUserId = query.merchantUserId
-			if (this.orderId) {
-				this.getOrderDetail()
-			}
+			this.merchantUserId = query.merchantUserId || this.merchantUserId
+			if (this.orderId) this.getOrderDetail()
 		},
 		onShow() {
 			this.scrolled = false
@@ -289,6 +288,25 @@
 		},
 
 		methods: {
+			resolveOrderQuery(options) {
+				let query = options && typeof options === 'object' ? options : {}
+				if (query.query) {
+					try {
+						query = typeof query.query === 'string' ? JSON.parse(query.query) : query.query
+					} catch (e) {}
+				}
+				const routeQuery = (this.$Route && this.$Route.query) || {}
+				const pick = (key) => {
+					const value = query[key] != null && query[key] !== '' ? query[key] : routeQuery[key]
+					return value != null ? value : ''
+				}
+				return {
+					id: pick('id'),
+					merchantUserId: pick('merchantUserId'),
+					tab: pick('tab')
+				}
+			},
+
 			goBack() {
 				uni.navigateBack({
 					fail: () => {
@@ -887,8 +905,8 @@
 			justify-content: center;
 
 			.back-icon {
-				font-size: 40rpx;
-				color: $text-primary;
+				width: 36rpx;
+				height: 36rpx;
 			}
 		}
 

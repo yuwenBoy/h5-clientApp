@@ -131,16 +131,13 @@
 			const projectName = 'jxxqz-h5'
 			const userInfo = this.$utils.getStorage('userInfo')
 			let tempCurrentUserId = query.fromUserId || query.senderId || ''
-			console.log('聊天页面 - 从 URL 获取的 ID:', tempCurrentUserId)
 
 			if (!tempCurrentUserId && userInfo) {
 				tempCurrentUserId = userInfo.id || userInfo.userId || ''
-				console.log('聊天页面 - 从 userInfo 获取的 ID:', tempCurrentUserId)
 			}
 
 			if (!tempCurrentUserId) {
 				tempCurrentUserId = uni.getStorageSync(projectName + '_userId') || uni.getStorageSync('userId') || ''
-				console.log('聊天页面 - 从 storage 获取的 ID:', tempCurrentUserId)
 			}
 
 			this.currentUserId = tempCurrentUserId
@@ -199,7 +196,6 @@
 			
 			handleVisibilityChange() {
 				if (!document.hidden && this.userId && this.currentUserId) {
-					console.log('页面变为可见，发送已读标记')
 					this.sendMarkAsRead()
 				}
 			},
@@ -281,10 +277,6 @@
 				// 通过WebSocket发送标记已读事件
 				// targetId应该是消息发送者的ID（对方用户），即this.userId
 				if (this.socketConnected && this.userId) {
-					console.log('========== 发送标记已读事件 ==========')
-					console.log('当前用户ID（阅读者）:', this.currentUserId)
-					console.log('对方用户ID（消息发送者）:', this.userId)
-					console.log('消息列表中我的消息:', this.messageList.filter(m => m.senderId == this.currentUserId))
 					socketClient.send('mark_conversation_read', {
 						targetId: parseInt(this.userId), // 消息发送者ID（对方）
 						targetType: 1 // 用户类型
@@ -355,13 +347,11 @@
 
 			initWebSocket() {
 				// socketClient.init 内部会在客户端脚本未加载时自动动态加载并建立连接
-				console.log('WebSocket连接地址:', SOCKET_URL)
 				socketClient.init(SOCKET_URL, this.currentUserId)
 				this.bindSocketEvents()
 
 				// 检查是否已经连接（从消息列表页进入时socket可能已连接）
 				if (socketClient.isConnected()) {
-					console.log('WebSocket已连接，直接设置连接状态')
 					this.socketConnected = true
 					this.requestTargetStatus()
 					this.sendMarkAsRead()
@@ -372,19 +362,16 @@
 				if (this.socketHandlers) return
 				this.socketHandlers = {
 					connect: () => {
-						console.log('WebSocket连接成功')
 						this.socketConnected = true
 						this.requestTargetStatus()
 						// 断线重连后，重新拉取离线期间的消息
 						if (this.wasDisconnected) {
-							console.log('WebSocket重连，重新拉取消息')
 							this.wasDisconnected = false
 							this.getMessageHistory()
 							this.sendMarkAsRead()
 						}
 					},
 					disconnect: () => {
-						console.log('WebSocket断开连接')
 						this.socketConnected = false
 						this.wasDisconnected = true
 					},

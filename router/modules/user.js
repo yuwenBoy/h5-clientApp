@@ -31,22 +31,16 @@ const user = [
 		title: '登录'
 	}
 },{
-	path: '/pages/user/register',
-	name: 'register',
-	meta: {
-		title: '注册'
-	}
-},{
 	path: '/pages/user/bindPhone',
 	name: 'bindPhone',
 	meta: {
 		title: '绑定手机号'
 	}
 },{
-	path: '/pages/user/order',
-	name: 'order',
+	path: '/pages/user/settings',
+	name: 'settings',
 	meta: {
-		title: '我的订单'
+		title: '设置'
 	}
 }]
 export default user

@@ -74,8 +74,8 @@ export const CITY_GROUPS = ${JSON.stringify(CITY_GROUPS, null, '\t')};
 	console.log('总计', names.size, '条（含县/旗', countyCount, '条），字母组', CITY_GROUPS.length);
 }
 
-const citiesPath = path.join(__dirname, '../utils/cities-raw.json');
-const areasPath = path.join(__dirname, '../utils/areas-raw.json');
+const citiesPath = path.join(__dirname, 'cities-raw.json');
+const areasPath = path.join(__dirname, 'areas-raw.json');
 
 function loadLocal() {
 	if (!fs.existsSync(citiesPath)) return false;

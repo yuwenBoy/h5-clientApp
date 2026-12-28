@@ -812,3 +812,20 @@ uni-button::after, button::after {
 	transform: scaleY(.5);
 	background: #e6e6e6;
 }
+
+/* ===== 顾客端统一基础样式（放在最后，覆盖旧版 ColorUI 按钮默认样式） ===== */
+page {
+	color: $app-text;
+	font-size: $app-font-size-base;
+}
+button, uni-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+	margin: 0;
+	padding: 0 32rpx;
+	font-size: $app-font-size-base;
+	border-radius: $app-btn-radius;
+	box-sizing: border-box;
+}

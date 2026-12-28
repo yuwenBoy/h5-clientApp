@@ -1202,7 +1202,7 @@ export default {
   padding: 12rpx 24rpx;
   background: $app-primary-soft;
   color: $app-primary;
-  border-radius: 999rpx;
+  border-radius: $app-btn-radius;
   font-size: 24rpx;
   font-weight: 600;
   white-space: nowrap;
@@ -1218,7 +1218,7 @@ export default {
   display: flex;
   align-items: center;
   border: 1rpx solid $app-line;
-  border-radius: 999rpx;
+  border-radius: $app-btn-radius;
   overflow: hidden;
 }
 .num-btn {
@@ -1250,7 +1250,7 @@ export default {
 /* 按钮样式 */
 .buy-now-btn {
   height: 88rpx;
-  border-radius: 999rpx;
+  border-radius: $app-btn-radius;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1424,7 +1424,7 @@ export default {
   color: #fff;
   font-size: 28rpx;
   font-weight: 700;
-  border-radius: 999rpx;
+  border-radius: $app-btn-radius;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1692,7 +1692,7 @@ export default {
   height: 88rpx;
   background: $app-gradient-btn;
   color: #fff;
-  border-radius: 999rpx;
+  border-radius: $app-btn-radius;
   display: flex;
   align-items: center;
   justify-content: center;

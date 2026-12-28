@@ -4,7 +4,7 @@
 		<view class="header-fixed">
 			<view class="nav-row">
 				<view class="nav-back" @click="goBack">
-					<image class="back-icon" src="/static/img/back-icon.png" mode="widthFix" />
+					<image class="back-icon" src="/static/img/user/left.png" mode="widthFix" />
 				</view>
 				<view class="nav-search">
 					<uni-icons type="search" size="18" color="#a6abb5" />
@@ -378,7 +378,7 @@ $divider: $app-line;
 	font-size: 28rpx;
 	color: $app-text;
 	background: $bg;
-	border-radius: 999rpx;
+	border-radius: $app-btn-radius;
 	box-sizing: border-box;
 }
 

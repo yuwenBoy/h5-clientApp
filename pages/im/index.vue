@@ -114,16 +114,13 @@ export default {
       this.socketHandlers = {
         // 连接事件（含重连）
         connect: () => {
-          console.log('消息列表页 - WebSocket连接成功')
           // 断线重连后，重新拉取消息列表
           if (this.wasDisconnected) {
-            console.log('消息列表页 - WebSocket重连，重新拉取消息列表')
             this.wasDisconnected = false
             this.getMessageList()
           }
         },
         disconnect: () => {
-          console.log('消息列表页 - WebSocket断开连接')
           this.wasDisconnected = true
         },
         // 新消息监听

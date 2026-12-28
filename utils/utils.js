@@ -332,7 +332,6 @@ let handleRequestError = function(error, retryCount = 0, maxRetries = 2) {
 	return new Promise((resolve, reject) => {
 		// 如果还有重试次数
 		if (retryCount < maxRetries) {
-			console.log(`请求失败，第 ${retryCount + 1} 次重试...`)
 			setTimeout(() => {
 				resolve('retry')
 			}, 1000 * (retryCount + 1)) // 递增延迟

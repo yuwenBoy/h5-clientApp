@@ -1242,7 +1242,7 @@ $primary: $app-primary;
       margin: 0 10rpx;
       padding: 20rpx 0;
       font-size: 28rpx;
-      border-radius: 999rpx;
+      border-radius: $app-btn-radius;
       border: none;
 
       &.btn-cancel {

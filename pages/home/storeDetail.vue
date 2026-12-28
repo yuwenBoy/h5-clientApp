@@ -976,7 +976,7 @@
 			padding: 0 56rpx;
 			height: 72rpx;
 			line-height: 72rpx;
-			border-radius: 999rpx;
+			border-radius: $app-btn-radius;
 			background: $primary;
 			color: #fff;
 			font-size: 28rpx;
@@ -1826,12 +1826,16 @@
 		
 		.submit-btn {
  			min-width: 180rpx;
- 			height: 76rpx;
+ 			height: $app-btn-height;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
  			background: $app-gradient-btn;
  			color: #fff;
  			font-size: 28rpx;
  			font-weight: 700;
- 			border-radius: 999rpx;
+ 			border-radius: $app-btn-radius;
  			border: none;
  			box-shadow: 0 8rpx 18rpx rgba(255, 93, 58, 0.3);
  			
@@ -2010,7 +2014,7 @@
  					color: #fff;
  					font-size: 30rpx;
  					font-weight: 700;
- 					border-radius: 999rpx;
+ 					border-radius: $app-btn-radius;
  					border: none;
  					display: flex;
  					align-items: center;
