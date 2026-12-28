@@ -896,7 +896,7 @@
 		.address-card {
 			position: relative;
 			margin: 20rpx 24rpx;
-			border-radius: 24rpx;
+			border-radius: 0;
 			overflow: hidden;
 			background: transparent;
 
@@ -933,8 +933,6 @@
 
 					&.delete {
 						background: linear-gradient(135deg, #f97066 0%, #f04438 100%);
-						border-top-right-radius: 24rpx;
-						border-bottom-right-radius: 24rpx;
 					}
 
 					&-text {
@@ -949,8 +947,9 @@
 				position: relative;
 				z-index: 2;
 				width: 100%;
+				box-sizing: border-box;
 				background: #fff;
-				border-radius: 24rpx;
+				border-radius: 0;
 				padding: 30rpx;
 				display: flex;
 				align-items: flex-start;

@@ -31,21 +31,25 @@
 
 				<!-- 统计数据 -->
 				<view class="stats-section">
-					<view class="stat-item" @click="toOrder(1)">
-						<text class="stat-num">{{ orderStats.pending }}</text>
-						<text class="stat-label">待付款</text>
-					</view>
-					<view class="stat-item" @click="toOrder(3)">
-						<text class="stat-num">{{ orderStats.waitingDelivery + orderStats.delivering }}</text>
-						<text class="stat-label">待收货</text>
-					</view>
 					<view class="stat-item" @click="toOrder(0)">
 						<text class="stat-num">{{ orderStats.total }}</text>
 						<text class="stat-label">全部订单</text>
 					</view>
-					<view class="stat-item">
-						<text class="stat-num">0</text>
-						<text class="stat-label">优惠券</text>
+					<view class="stat-item" @click="toOrder(1)">
+						<text class="stat-num">{{ pendingCount }}</text>
+						<text class="stat-label">待付款</text>
+					</view>
+					<view class="stat-item" @click="toOrder(3)">
+						<text class="stat-num">{{ receivingCount }}</text>
+						<text class="stat-label">待收货</text>
+					</view>
+					<view class="stat-item" @click="toOrder(2)">
+						<text class="stat-num">{{ shippingCount }}</text>
+						<text class="stat-label">待发货</text>
+					</view>
+					<view class="stat-item" @click="toOrder(4)">
+						<text class="stat-num">{{ closedCount }}</text>
+						<text class="stat-label">已关闭</text>
 					</view>
 				</view>
 			</view>
@@ -63,7 +67,7 @@
 			<view class="order-grid">
 				<view class="order-item" @click="toOrder(1)">
 					<view class="order-icon pending">
-						<text class="badge" v-if="orderCount.pending > 0">{{ orderCount.pending }}</text>
+						<text class="badge" v-if="pendingCount > 0">{{ pendingCount }}</text>
 					</view>
 					<text class="order-label">待付款</text>
 				</view>
@@ -151,11 +155,6 @@
 				},
 				defaultAvatar: 'https://img.yzcdn.cn/vant/cat.jpeg',
 				clicking: false, // 防止重复点击
-				orderCount: {
-					pending: 0,
-					completed: 0,
-					afterSale: 0
-				},
 				orderStats: {
 					pending: 0, // 待付款
 					pendingAccept: 0, // 待接单
@@ -166,6 +165,20 @@
 					canceled: 0, // 已取消
 					total: 0 // 全部订单
 				}
+			}
+		},
+		computed: {
+			pendingCount() {
+				return this.orderStats.pending || 0
+			},
+			receivingCount() {
+				return (this.orderStats.waitingDelivery || 0) + (this.orderStats.delivering || 0)
+			},
+			shippingCount() {
+				return (this.orderStats.pendingAccept || 0) + (this.orderStats.preparing || 0)
+			},
+			closedCount() {
+				return this.orderStats.canceled || 0
 			}
 		},
 		onLoad() {
@@ -250,8 +263,6 @@
 							...this.orderStats,
 							...res.result
 						}
-						// 更新 orderCount 用于订单快捷入口的徽章
-						this.orderCount.pending = res.result.pending || 0
 					}
 				}).catch(err => {
 					console.error('获取订单统计失败', err)
@@ -494,6 +505,7 @@
 		border-top: 2rpx solid #f0f1f4;
 
 		.stat-item {
+			flex: 1;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
@@ -506,8 +518,9 @@
 			}
 
 			.stat-label {
-				font-size: 24rpx;
+				font-size: 22rpx;
 				color: #6e7480;
+				white-space: nowrap;
 			}
 		}
 	}
@@ -552,6 +565,7 @@
 		justify-content: space-around;
 
 		.order-item {
+			flex: 1;
 			display: flex;
 			flex-direction: column;
 			align-items: center;

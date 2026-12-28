@@ -527,7 +527,7 @@ export default {
   padding: 30rpx;
   background: #fff;
   margin: 20rpx 24rpx;
-  border-radius: 24rpx;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   box-shadow: 0 8rpx 24rpx rgba(23, 24, 28, 0.05);
@@ -567,7 +567,7 @@ export default {
  .picker-popup {
    width: 100%;
    background-color: #fff;
-   border-radius: 32rpx 32rpx 0 0;
+   border-radius: 0;
    overflow: hidden;
  }
  .popup-header {

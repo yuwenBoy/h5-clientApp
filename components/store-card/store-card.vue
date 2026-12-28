@@ -36,7 +36,7 @@
 			@touchstart="onGoodsTouchStart" @touchmove="onGoodsTouchMove"
 			@touchend="onGoodsTouchEnd" @touchcancel="onGoodsTouchEnd">
 			<view class="store-goods-scroll">
-				<view class="store-goods-row" :style="{ transform: 'translateX(' + (-goodsOffset) + 'px)' }">
+				<view class="store-goods-row" :style="{ transform: 'translate3d(' + (-goodsOffset) + 'px, 0, 0)' }">
 					<view class="store-goods-item" v-for="(goods, idx) in products" :key="goods.productId || idx"
 						@click.stop="onGoodsItemClick">
 						<image class="store-goods-img"
@@ -131,23 +131,28 @@ export default {
 					this.updateGoodsMetrics(wrap, row);
 				});
 		},
-		applyOffset(offset) {
-			this._currentOffset = offset;
-			// H5 直接改 transform，避免 touchmove 高频触发 Vue 重渲染造成卡顿
-			// #ifdef H5
-			const row = this.$el && this.$el.querySelector('.store-goods-row');
-			if (row) row.style.transform = 'translateX(' + (-offset) + 'px)';
-			// #endif
-			// #ifndef H5
-			this.goodsOffset = offset;
-			// #endif
-		},
+	applyOffset(offset) {
+		this._currentOffset = offset;
+		// H5 直接改 transform，避免 touchmove 高频触发 Vue 重渲染造成卡顿
+		// #ifdef H5
+		const row = this.$el && this.$el.querySelector('.store-goods-row');
+		if (row) row.style.transform = 'translate3d(' + (-offset) + 'px, 0, 0)';
+		// #endif
+		// #ifndef H5
+		this.goodsOffset = offset;
+		// #endif
+	},
 		onCardClick() {
 			if (this.suppressClick) {
 				this.suppressClick = false;
 				return;
 			}
+			this.emitTap();
+		},
+		emitTap() {
+			// H5 下 uni-app 会把组件上的 @tap 编译成 click 监听，这里同时派发 tap/click 兼容各端
 			this.$emit('tap', this.store);
+			this.$emit('click', this.store);
 		},
 		onEnterPanelClick() {
 			if (this.suppressClick) {
@@ -158,11 +163,12 @@ export default {
 		},
 		onGoodsItemClick() {
 			if (Math.abs(this.swipeDeltaX) > 10) return;
-			this.$emit('tap', this.store);
+			this.emitTap();
 		},
 		onGoodsTouchStart(e) {
 			if (!e.touches || !e.touches.length) return;
-			this.measureGoods();
+			// 只在尺寸未知时测量，避免每次触摸触发布局计算引起抖动
+			if (!this.wrapWidth) this.measureGoods();
 			this.isSwiping = true;
 			this.isHorizontal = false;
 			this.swipeStartX = e.touches[0].clientX;
@@ -185,11 +191,14 @@ export default {
 			const dx = e.touches[0].clientX - this.swipeStartX;
 			const dy = e.touches[0].clientY - this.swipeStartY;
 			if (!this.isHorizontal) {
-				if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+				if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
 				this.isHorizontal = Math.abs(dx) > Math.abs(dy);
-				if (this.isHorizontal && typeof e.preventDefault === 'function') e.preventDefault();
+				if (!this.isHorizontal) return;
 			}
 			if (!this.isHorizontal) return;
+			// 横向手势时阻止页面纵向滚动/事件冒泡，避免滑动时上方内容跟着抖动
+			if (typeof e.preventDefault === 'function') e.preventDefault();
+			if (typeof e.stopPropagation === 'function') e.stopPropagation();
 			const now = Date.now();
 			if (now - this._lastMoveTime < 16) return;
 			this._lastMoveTime = now;
@@ -240,10 +249,6 @@ export default {
 	margin-bottom: 16rpx;
 	border: none;
 	box-shadow: none;
-	transition: transform 0.15s ease;
-	&:active {
-		transform: scale(0.985);
-	}
 }
 .store-card:last-child {
 	margin-bottom: 0;

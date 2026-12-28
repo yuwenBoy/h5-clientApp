@@ -22,7 +22,7 @@
       <text class="empty-icon" v-if="loadError">⚠️</text>
       <uni-icons v-else class="empty-icons" type="list" size="80" color="#dfe2e8" />
       <text class="empty-text">{{ loadError ? '加载失败，请稍后重试' : '暂无订单' }}</text>
-      <button class="empty-btn" @click="loadError ? refreshList() : goStore">{{ loadError ? '重新加载' : '去点餐' }}</button>
+      <button class="empty-btn" @click="loadError ? refreshList() : goStore()">{{ loadError ? '重新加载' : '去点餐' }}</button>
     </view>
 
     <!-- 订单列表 -->
@@ -110,8 +110,8 @@
                 催单
               </button>
             </template>
-            <!-- 待配送 -->
-            <template v-else-if="order.orderStatus === 3">
+            <!-- 待配送 / 配送中 -->
+            <template v-else-if="order.orderStatus === 3 || order.orderStatus === 4">
               <button class="order-btn primary" @click.stop="viewDelivery(order)">
                 配送信息
               </button>
