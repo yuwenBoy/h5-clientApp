@@ -1,23 +1,30 @@
 <template>
   <view class="message-list">
     <view class="message-container">
-      <view class="message-item" v-for="(item, index) in messageList" :key="index" @click="goToChat(item)">
-        <view class="avatar-wrapper">
-          <image class="avatar" :src="item.avatar || '/static/logo.png'" mode="aspectFill" />
-          <view class="online-dot" :class="item.onlineStatus || 'offline'" v-if="item.userId != 19"></view>
+      <view class="swipe-wrapper" v-for="(item, index) in messageList" :key="item.userId || index">
+        <view class="swipe-actions">
+          <view class="swipe-clear-btn" @click.stop="confirmClearConversation(item)">清空</view>
         </view>
-        <view class="message-content">
-          <view class="message-main">
-            <view class="name-row">
-              <text class="name">{{ item.userId == 19 ? '系统客服':item.name }}</text>
-              <text class="role-tag service" v-if="item.userId == 19">客服</text>
-              <text class="role-tag business" v-else-if="item.isBusiness">商家</text>
-            </view>
-            <text class="last-message">{{ item.lastMessage }}</text>
+        <view class="message-item" :class="{ 'swiped': swipeOpenId === item.userId }"
+          @touchstart="onTouchStart($event, item)" @touchmove="onTouchMove($event, item)"
+          @touchend="onTouchEnd" @touchcancel="onTouchEnd" @click="handleItemClick(item)">
+          <view class="avatar-wrapper">
+            <image class="avatar" :src="item.avatar || '/static/logo.png'" mode="aspectFill" />
+            <view class="online-dot" :class="item.onlineStatus || 'offline'" v-if="item.userId != 19"></view>
           </view>
-          <view class="message-meta">
-            <text class="time">{{ formatTime(item.lastTime) }}</text>
-            <view class="unread-badge" v-if="item.unreadCount > 0">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
+          <view class="message-content">
+            <view class="message-main">
+              <view class="name-row">
+                <text class="name">{{ item.userId == 19 ? '系统客服':item.name }}</text>
+                <text class="role-tag service" v-if="item.userId == 19">客服</text>
+                <text class="role-tag business" v-else-if="item.isBusiness">商家</text>
+              </view>
+              <text class="last-message">{{ item.lastMessage }}</text>
+            </view>
+            <view class="message-meta">
+              <text class="time">{{ formatTime(item.lastTime) }}</text>
+              <view class="unread-badge" v-if="item.unreadCount > 0">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
+            </view>
           </view>
         </view>
       </view>
@@ -44,6 +51,10 @@ export default {
       currentUserId: '',
       wasDisconnected: false,
       socketHandlers: null,
+      touchStartX: 0,
+      touchStartY: 0,
+      swipeOpenId: null,
+      suppressClick: false
     }
   },
   
@@ -145,6 +156,10 @@ export default {
           if (conversation) {
             conversation.onlineStatus = status
           }
+        },
+        // 会话被任一方清空后，同步移除列表中的会话
+        conversation_cleared: (data) => {
+          this.handleConversationCleared(data)
         }
       }
       Object.keys(this.socketHandlers).forEach((event) => {
@@ -227,6 +242,80 @@ export default {
         conversation.unreadCount = 0
       }
     },
+
+    handleItemClick(item) {
+      if (this.suppressClick) {
+        this.suppressClick = false
+        return
+      }
+      if (this.swipeOpenId !== null && this.swipeOpenId !== undefined) {
+        this.swipeOpenId = null
+        return
+      }
+      this.goToChat(item)
+    },
+
+    onTouchStart(e, item) {
+      if (!e.touches || !e.touches.length) return
+      this.touchStartX = e.touches[0].clientX
+      this.touchStartY = e.touches[0].clientY
+      this.suppressClick = false
+    },
+
+    onTouchMove(e, item) {
+      if (!e.touches || !e.touches.length) return
+      const dx = e.touches[0].clientX - this.touchStartX
+      const dy = e.touches[0].clientY - this.touchStartY
+      // 纵向滑动交给页面滚动
+      if (Math.abs(dy) > Math.abs(dx)) return
+      if (dx < -30) {
+        if (this.swipeOpenId !== item.userId) {
+          this.suppressClick = true
+        }
+        this.swipeOpenId = item.userId
+      } else if (dx > 30 && this.swipeOpenId === item.userId) {
+        this.swipeOpenId = null
+        this.suppressClick = true
+      }
+    },
+
+    onTouchEnd() {},
+
+    confirmClearConversation(item) {
+      if (!item || !item.userId) return
+      const name = item.userId == 19 ? '系统客服' : (item.name || '对方')
+      uni.showModal({
+        title: '清空聊天记录',
+        content: `确定要清空与「${name}」的聊天记录吗？将同时删除对方和你的全部聊天记录，且不可恢复。`,
+        success: async (res) => {
+          if (!res.confirm) return
+          try {
+            const result = await this.$request.post(this.$apis.message.clear, {
+              targetUserId: parseInt(item.userId)
+            })
+            if (result && result.success === false) {
+              uni.showToast({ title: result.message || result.msg || '清空失败', icon: 'none' })
+              return
+            }
+            this.messageList = this.messageList.filter(c => String(c.userId) !== String(item.userId))
+            this.swipeOpenId = null
+            uni.showToast({ title: '聊天记录已清空', icon: 'none' })
+          } catch (error) {
+            uni.showToast({ title: (error && (error.message || error.msg)) || '清空失败', icon: 'none' })
+          }
+        }
+      })
+    },
+
+    handleConversationCleared(data) {
+      if (!data) return
+      const peerId = data.peerId
+      if (peerId === undefined || peerId === null) return
+      const index = this.messageList.findIndex(c => String(c.userId) === String(peerId))
+      if (index > -1) {
+        this.messageList.splice(index, 1)
+      }
+    },
     
     formatTime(timestamp) {
       if (!timestamp) return ''
@@ -264,20 +353,61 @@ export default {
   padding: 20rpx 24rpx 40rpx;
 }
 
+.swipe-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: $app-radius-lg;
+  margin-bottom: 20rpx;
+  background: $app-danger;
+}
+
+.swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 160rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  .swipe-clear-btn {
+    width: 160rpx;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: $app-danger;
+    color: #fff;
+    font-size: 28rpx;
+    font-weight: 600;
+  }
+}
+
 .message-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   background: #fff;
   padding: 26rpx 24rpx;
   border-radius: $app-radius-lg;
-  margin-bottom: 20rpx;
+  margin-bottom: 0;
   box-shadow: 0 4rpx 20rpx rgba(23, 24, 28, 0.04);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.2s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+
+  &.swiped {
+    transform: translateX(-160rpx);
+  }
   
   &:active {
     transform: scale(0.985);
     background: #fbfbfc;
     box-shadow: 0 2rpx 10rpx rgba(23, 24, 28, 0.03);
+  }
+
+  &.swiped:active {
+    transform: translateX(-160rpx);
   }
   
   .avatar-wrapper {

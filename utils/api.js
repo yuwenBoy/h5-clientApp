@@ -83,6 +83,8 @@ const message = {
 	send:'/client/message/send',
 	// 标记已读
 	markRead:'/client/message/markRead',
+	// 清空聊天记录（仅对自己生效）
+	clear:'/client/message/clear',
 }
 
 

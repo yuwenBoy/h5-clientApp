@@ -19,6 +19,9 @@
 				<view v-if="isBusiness" class="header-btn shop-btn" @click="goToShop">
 					<image src="/static/img/store-icon.png" mode="aspectFit" />
 				</view>
+				<view class="header-btn clear-btn" @click="handleClearHistory">
+					<text class="cuIcon-delete header-icon"></text>
+				</view>
 			</view>
 		</view>
 
@@ -37,7 +40,10 @@
 						<view class="time-divider" v-if="shouldShowTime(index, msg)">
 							<text class="time-text">{{ formatMessageTime(getMsgTimestamp(msg)) }}</text>
 						</view>
-						<view class="message-item" :id="'msg-' + (msg.id || index)"
+						<view class="recalled-tip" v-if="msg.isRecalled">
+							<text>{{ isSelfMessage(msg) ? '你撤回了一条消息' : '对方撤回了一条消息' }}</text>
+						</view>
+						<view v-else class="message-item" :id="'msg-' + (msg.id || index)"
 							:class="isSelfMessage(msg) ? 'message-self' : 'message-other'">
 							<image class="avatar" :src="isSelfMessage(msg) ? currentUserAvatar : targetUserAvatar" mode="aspectFill" />
 							<view class="message-wrapper">
@@ -47,7 +53,8 @@
 								<view class="store-tag" v-if="msg.storeName">
 									<text>{{ msg.storeName }}</text>
 								</view>
-								<view class="message-bubble">
+								<view class="message-bubble" @longpress="showMessageActions(msg)"
+									@contextmenu.prevent="showMessageActions(msg)">
 									<text class="message-text">{{ msg.content }}</text>
 								</view>
 								<!-- 已读/未读状态 -->
@@ -404,6 +411,15 @@
 					message_read: (data) => {
 						this.handleReadMessage(data)
 					},
+					message_recalled: (data) => {
+						this.handleMessageRecalled(data)
+					},
+					recall_failed: (data) => {
+						this.handleRecallFailed(data)
+					},
+					conversation_cleared: (data) => {
+						this.handleConversationCleared(data)
+					},
 					message_error: (error) => {
 						this.handleMessageError(error)
 					},
@@ -550,6 +566,125 @@
 				})
 			},
 
+			canRecall(msg) {
+				if (!msg || msg.isRecalled || msg.isTemp || !msg.id) return false
+				if (!this.isSelfMessage(msg)) return false
+				const ts = this.getMsgTimestamp(msg)
+				if (!ts) return false
+				const diff = Date.now() - ts
+				return diff >= 0 && diff < 2 * 60 * 1000
+			},
+
+			showMessageActions(msg) {
+				if (!msg || msg.isRecalled) return
+				const itemList = []
+				if (this.canRecall(msg)) {
+					itemList.push('撤回')
+				}
+				itemList.push('删除')
+				uni.showActionSheet({
+					itemList,
+					success: (res) => {
+						const action = itemList[res.tapIndex]
+						if (action === '撤回') {
+							this.recallMessage(msg)
+						} else if (action === '删除') {
+							this.deleteMessage(msg)
+						}
+					},
+					fail: () => {}
+				})
+			},
+
+			recallMessage(msg) {
+				if (!msg || msg.isRecalled) return
+				if (!this.canRecall(msg)) {
+					uni.showToast({ title: '超过2分钟的消息不能撤回', icon: 'none' })
+					return
+				}
+				if (!this.socketConnected) {
+					uni.showToast({ title: '连接中，请稍候...', icon: 'none' })
+					return
+				}
+				// 由后端校验并更新数据库，撤回结果通过 message_recalled 事件同步双端
+				socketClient.send('recall_message', { messageId: msg.id })
+			},
+
+			deleteMessage(msg) {
+				const index = this.messageList.findIndex(item => item === msg || (item.id && msg.id && item.id === msg.id))
+				if (index > -1) {
+					this.messageList.splice(index, 1)
+				}
+			},
+
+			handleMessageRecalled(data) {
+				if (!data || !data.messageId) return
+				const targetId = parseInt(data.messageId)
+				this.messageList = this.messageList.map(msg => {
+					if (msg.id && parseInt(msg.id) === targetId) {
+						return {
+							...msg,
+							isRecalled: true,
+							recalledAt: data.recalledAt || Date.now(),
+							content: ''
+						}
+					}
+					return msg
+				})
+			},
+
+			handleRecallFailed(data) {
+				uni.showToast({
+					title: (data && data.message) || '消息撤回失败',
+					icon: 'none'
+				})
+			},
+
+			handleConversationCleared(data) {
+				if (!data) return
+				const peerId = parseInt(data.peerId)
+				if (!this.userId || peerId !== parseInt(this.userId)) return
+				const hadMessages = this.messageList.length > 0
+				this.messageList = []
+				this.page = 1
+				this.hasMore = false
+				if (hadMessages) {
+					uni.showToast({ title: '聊天记录已清空', icon: 'none' })
+				}
+			},
+
+			handleClearHistory() {
+				if (!this.userId) return
+				uni.showModal({
+					title: '提示',
+					content: '确定要清空当前聊天记录吗？将同时删除对方和你的全部聊天记录，且不可恢复。',
+					success: async (res) => {
+						if (!res.confirm) return
+						try {
+							const result = await this.$request.post(this.$apis.message.clear, {
+								targetUserId: parseInt(this.userId)
+							})
+							if (result && result.success === false) {
+								uni.showToast({
+									title: result.message || result.msg || '清空失败',
+									icon: 'none'
+								})
+								return
+							}
+							this.messageList = []
+							this.page = 1
+							this.hasMore = false
+							uni.showToast({ title: '聊天记录已清空', icon: 'none' })
+						} catch (error) {
+							uni.showToast({
+								title: (error && (error.message || error.msg)) || '清空失败',
+								icon: 'none'
+							})
+						}
+					}
+				})
+			},
+
 			closeWebSocket() {
 				try {
 					if (this.socketHandlers) {
@@ -652,7 +787,9 @@
 		}
 
 		.header-right {
-			width: 88rpx;
+			width: auto;
+			min-width: 88rpx;
+			gap: 12rpx;
 			display: flex;
 			align-items: center;
 			justify-content: flex-end;
@@ -902,6 +1039,22 @@
 					}
 				}
 			}
+		}
+	}
+
+	.recalled-tip {
+		width: 100%;
+		display: flex;
+		justify-content: center;
+		margin: 4rpx 0 28rpx;
+
+		text {
+			font-size: 22rpx;
+			color: #9aa0aa;
+			padding: 6rpx 22rpx;
+			background: rgba(23, 24, 28, 0.05);
+			border-radius: 24rpx;
+			line-height: 1.4;
 		}
 	}
 
