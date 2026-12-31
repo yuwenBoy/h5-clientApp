@@ -75,7 +75,8 @@
 		}, {
 			"path": "pages/order/detail",  
 			"style": {
-				"navigationBarTitleText": ""
+				"navigationBarTitleText": "",
+				"enablePullDownRefresh": true
 			}
 		}, {
 			"path": "pages/order/pay",
@@ -120,7 +121,8 @@
 		}, {
 			"path": "pages/im/index",
 			"style": {
-				"navigationBarTitleText": "消息"
+				"navigationBarTitleText": "消息",
+				"enablePullDownRefresh": true
 			}
 		},
 		{

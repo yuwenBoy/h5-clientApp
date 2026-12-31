@@ -91,10 +91,7 @@
  import MescrollMixin from "@/components/mescroll-uni/mescroll-mixins.js";
  import HomeSkeleton from "@/components/skeleton-screen/home-skeleton.vue";
  import StoreCard from "@/components/store-card/store-card.vue";
- // 默认兜底坐标（北京天安门）
-const DEFAULT_LAT = 39.9042;
-const DEFAULT_LNG = 116.4074;
-// 门店配送范围上限（米）：超出当前位置该距离的跨城门店不展示（可按业务调整）
+ // 门店配送范围上限（米）：超出当前位置该距离的跨城门店不展示（可按业务调整）
 const MAX_STORE_DISTANCE_METERS = 30000;
 
 /** 从城市名或完整地址中提取地级市关键字（如「北京市通州区…」→「北京」） */
@@ -286,8 +283,10 @@ function makeCategoryIcon(name, index) {
 					console.error('获取默认地址失败:', error);
 				}
 				
-				// 使用默认坐标
-				this.setLocationSilent(DEFAULT_LAT, DEFAULT_LNG, '北京市');
+				// 没有可用位置时如实展示，不写入虚假的北京坐标与城市
+				this.latitude = null;
+				this.longitude = null;
+				this.currentLocation = '定位中...';
 			},
 			
 			// 静默设置位置（不触发门店刷新）；用户已选手动地址时不覆盖
@@ -389,9 +388,9 @@ function makeCategoryIcon(name, index) {
 				// 后端返回结构: { success, result: { success, province, city, district, adcode, rectangle, latitude, longitude, street, neighborhood, building, address, formatted_address }, code, message }
 				if (res.success && res.result && res.result.success) {
 					const data = res.result;
-					// 使用后端返回的精确坐标（如果有）
-					const lat = data.latitude || DEFAULT_LAT;
-					const lng = data.longitude || DEFAULT_LNG;
+					// 仅使用后端返回的真实坐标，不再用北京坐标伪造定位
+					const lat = data.latitude != null ? parseFloat(data.latitude) : null;
+					const lng = data.longitude != null ? parseFloat(data.longitude) : null;
 					// 仅显示省/市/区主定位，丢弃街道门牌等详细副信息；直辖市省、市同名，连续重复去重
 					const parts = [];
 					[data.province, data.city, data.district].forEach(p => {
@@ -808,10 +807,6 @@ function makeCategoryIcon(name, index) {
 			if (hasCoord) {
 				params.lat = parseFloat(lat);
 				params.lng = parseFloat(lng);
-			} else if (!cached) {
-				// 首次进入且尚未定位：用默认坐标占位，定位完成后会重新刷新
-				params.lat = DEFAULT_LAT;
-				params.lng = DEFAULT_LNG;
 			}
 			if (cityKey) params.city = cityKey;
 			// 经营范围分类筛选（0=全部）

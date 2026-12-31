@@ -20,7 +20,7 @@
 							<view class="status-tag" :class="storeStatusClass" v-if="storeStatusText">{{ storeStatusText }}</view>
 						</view>
 						<view class="store-simple">
-							<text class="sales">月售{{ storeInfo.monthly_sales || 999 }}</text>
+							<text class="sales">月售{{ storeInfo.monthly_sales || 0 }}</text>
 							<text class="time">{{ storeInfo.delivery_time || 30 }}分钟</text>
 						</view>
 						<view class="business-time">
@@ -649,9 +649,10 @@
  			// 打开规格弹窗
  			openSpec(goods, isAddMode = false) {
  				this.currentGood = goods
- 				this.currentPrice = goods.defaultSpec?.price || 0
- 				this.attrGroupList = this.buildAttrGroups(goods.defaultSpec?.attrs || [])
- 				this.selectedOptions = {}
+				this.currentPrice = goods.defaultSpec?.price || 0
+				const allAttrs = (goods.specList || goods.productSpecs || []).reduce((acc, spec) => acc.concat(spec.attrs || []), goods.defaultSpec?.attrs || [])
+				this.attrGroupList = this.buildAttrGroups(allAttrs)
+				this.selectedOptions = {}
  				
  				// 默认选中每个属性的第一个选项
  				this.attrGroupList.forEach(group => {
@@ -701,12 +702,13 @@
  				this.calcPrice()
  			},
  
- 			// 计算价格
- 			calcPrice() {
- 				if (this.currentGood && this.currentGood.defaultSpec) {
- 					this.currentPrice = this.currentGood.defaultSpec.price
- 				}
- 			},
+			// 计算价格：按所选规格属性匹配真实规格
+			calcPrice() {
+				if (!this.currentGood) return
+				const specs = this.currentGood.specList || this.currentGood.productSpecs || []
+				const matched = this.$utils.matchProductSpec(specs, this.selectedOptions)
+				this.currentPrice = matched ? parseFloat(matched.price || 0) : (this.currentGood.defaultSpec?.price || 0)
+			},
  
 			// 确认加入购物车
 			confirmAddCart() {
@@ -717,10 +719,15 @@
 				if (!this.currentGood) return
 				
 				const specText = this.selectedSpecText
+				const specs = this.currentGood.specList || this.currentGood.productSpecs || []
+				const matched = this.$utils.matchProductSpec(specs, this.selectedOptions)
+				const specId = matched ? matched.specId : this.currentGood.defaultSpec?.specId
+				const price = matched ? parseFloat(matched.price || 0) : this.currentPrice
 				
 				// 查找是否已存在相同规格的商品
 				const existIndex = this.cartList.findIndex(i => 
 					i.productId === this.currentGood.productId && 
+					i.specId === specId &&
 					i.specText === specText
 				)
 				
@@ -733,10 +740,11 @@
 						productId: this.currentGood.productId,
 						name: this.currentGood.name,
 						img: this.currentGood.img,
-						price: this.currentPrice,
-						specId: this.currentGood.defaultSpec?.specId,
+						price: price,
+						specId: specId,
 						specText: specText,
 						selectedOptions: { ...this.selectedOptions },
+						storeId: this.storeId,
 						count: 1
 					})
 				}
@@ -783,6 +791,8 @@
 						price: spec.price,
 						specId: spec.specId,
 						specText: specText,
+						selectedOptions: null,
+						storeId: this.storeId,
 						count: 1
 					})
 				}

@@ -118,14 +118,33 @@
 				})
 				return
 			}
-			// 使用 $Route 获取参数，兼容多种方式
-			let query = JSON.parse(options.query)
+			// 兼容 JSON 字符串与扁平 query（$Router.push 传对象时 options.query 是对象）
+			let query = options && options.query ? options.query : {}
+			if (typeof query === 'string') {
+				try {
+					query = JSON.parse(query)
+				} catch (e) {
+					query = {}
+				}
+			}
+			if (!query || typeof query !== 'object') query = {}
+			if (!query.userId && this.$Route && this.$Route.query) {
+				query = this.$Route.query
+			}
+			const safeDecode = (val) => {
+				if (val === undefined || val === null) return ''
+				try {
+					return decodeURIComponent(String(val))
+				} catch (e) {
+					return String(val)
+				}
+			}
 			this.userId = query.userId
-			this.userName = decodeURIComponent(query.userName || '')
-			this.userAvatar = decodeURIComponent(query.avatar || '')
+			this.userName = safeDecode(query.userName)
+			this.userAvatar = safeDecode(query.avatar)
 			this.orderId = query.orderId || ''
 			this.storeId = query.storeId || null
-			this.isBusiness = !!query.isBusiness || !!query.storeId
+			this.isBusiness = query.isBusiness === true || query.isBusiness === 'true' || query.isBusiness === '1' || !!query.storeId
 
 			// 优先使用 URL 参数中的 fromUserId 或 senderId，否则使用本地存储中的 userId（带项目前缀）
 			const projectName = 'jxxqz-h5'
@@ -152,6 +171,7 @@
 				this.initWebSocket()
 			} else {
 				console.error('缺少必要参数：userId或currentUserId为空')
+				uni.showToast({ title: '聊天参数缺失，请从消息列表重新进入', icon: 'none' })
 			}
 		},
 		

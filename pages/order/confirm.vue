@@ -268,6 +268,7 @@ export default {
        remark: '',
        tempRemark: '',
        payMethod: 'wechat',
+       submitting: false,
        defaultStoreLogo: '/static/logo.png',
        defaultGoodsImg: '/static/logo.png'
      }
@@ -348,25 +349,31 @@ export default {
        }
      },
 
+     // 统一地址字段（接口原始字段 receiver/detailAddress 与视图字段 name/detail）
+     normalizeAddress(item) {
+       if (!item) return null
+       return {
+         id: item.id,
+         name: item.name || item.receiver || item.addressName || '',
+         phone: item.phone || item.addressPhone || '',
+         detail: item.detail || formatFullAddress(item),
+         isDefault: !!item.isDefault,
+         latitude: item.latitude !== undefined ? item.latitude : item.lat,
+         longitude: item.longitude !== undefined ? item.longitude : item.lng
+       }
+     },
+
      // 获取默认地址（真实接口）
      async getDefaultAddress() {
        try {
          const { result } = await this.$request.get(this.$apis.user.defaultAddress)
-         this.defaultAddress = result || null
+         this.defaultAddress = this.normalizeAddress(result)
+         if (!this.defaultAddress) await this.loadAddressList()
        } catch (e) {
          // 没有默认地址时回退到地址列表首条
          await this.loadAddressList()
          if (this.addressList.length) {
-           const first = this.addressList[0]
-           this.defaultAddress = {
-             id: first.id,
-             name: first.receiver,
-             phone: first.phone,
-             detail: formatFullAddress(first),
-             isDefault: !!first.isDefault,
-             latitude: first.latitude,
-             longitude: first.longitude
-           }
+           this.defaultAddress = this.normalizeAddress(this.addressList[0])
          }
        }
      },
@@ -435,7 +442,9 @@ export default {
           this.deliveryCheckReason = result.reason || '收货地址不在门店配送范围内'
         }
       } catch (e) {
-        this.deliveryCheck = null
+        // 校验失败时不允许下单，避免超区订单进入后端
+        this.deliveryCheck = false
+        this.deliveryCheckReason = '配送范围校验失败，请稍后重试'
       }
     },
 
@@ -446,15 +455,7 @@ export default {
      },
      // 选中地址弹窗中的某条地址
      chooseAddress(item) {
-       this.defaultAddress = {
-         id: item.id,
-         name: item.receiver,
-         phone: item.phone,
-         detail: formatFullAddress(item),
-         isDefault: !!item.isDefault,
-         latitude: item.latitude,
-         longitude: item.longitude
-       }
+       this.defaultAddress = this.normalizeAddress(item)
        this.$refs.addressPopup.close()
      },
      // 新增收货地址
@@ -478,8 +479,22 @@ export default {
        this.$refs.remarkPopup.close()
      },
 
-     // 提交订单（最终版）
+     // 提交订单（防重 + 提交前校验）
      async submitOrder() {
+       if (this.submitting) return
+       if (!this.canSubmit) {
+         uni.showToast({ title: this.submitBtnText || '暂不可下单', icon: 'none' })
+         return
+       }
+       this.submitting = true
+       try {
+         await this.doSubmitOrder()
+       } finally {
+         this.submitting = false
+       }
+     },
+
+     async doSubmitOrder() {
        // 提交前复核门店营业状态
        if (Number(this.storeInfo.status) === 4) {
          uni.showToast({ title: '门店休息中，暂不接单', icon: 'none' })

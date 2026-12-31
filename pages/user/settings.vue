@@ -79,9 +79,7 @@ export default {
       this.$Router.push({ path: '/pages/user/address/list' })
     },
     clearCache() {
-      this.$utils.removeStorage('locationInfo')
-      this.$utils.removeStorage('lastLocation')
-      this.$utils.removeStorage('selectedCity')
+      this.$utils.clearTempCache()
       this.$utils.toast('已清理本地缓存')
     },
     contactService() {
@@ -107,9 +105,7 @@ export default {
         content: '确定要退出登录吗？',
         success: (res) => {
           if (!res.confirm) return
-          this.$utils.removeStorage('token')
-          this.$utils.removeStorage('userInfo')
-          this.$utils.removeStorage('mix')
+          this.$utils.clearUserCache()
           this.isLogin = false
           this.$utils.toast('已退出登录')
           uni.reLaunch({ url: '/pages/user/user' })

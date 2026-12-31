@@ -142,7 +142,25 @@
 	let removeStorage = function(name) {
 		uni.removeStorageSync(PROJECT_NAME + '_' + name)
 	}
-	
+
+	// 统一缓存键清理，避免退出登录/清理缓存各页面键名不一致
+	const USER_CACHE_KEYS = ['token', 'userInfo', 'mix', 'userId']
+	const TEMP_CACHE_KEYS = ['locationInfo', 'lastLocation', 'selectedCity', 'currentCity', 'homeNeedRefresh', 'categoryNav', 'addressList', 'storeSearchHistory']
+	let clearCacheByKeys = function(keys) {
+		keys.forEach(key => {
+			try {
+				uni.removeStorageSync(PROJECT_NAME + '_' + key)
+				uni.removeStorageSync(key)
+			} catch (e) {}
+		})
+	}
+	let clearUserCache = function() {
+		clearCacheByKeys(USER_CACHE_KEYS)
+	}
+	let clearTempCache = function() {
+		clearCacheByKeys(TEMP_CACHE_KEYS)
+	}
+
 	let toast = function(msg, icon, callBack) {
 		// #ifdef H5
 		uni.showToast({
@@ -150,7 +168,7 @@
 			icon: icon ? icon : 'none',
 			image: '',//icon === 'fail' ? 'https://h5.fuduoka.com/statics/img/icon_fail.png' : '',
 			complete: (res) => {
-				callBack
+				if (typeof callBack === 'function') callBack(res)
 			}
 		})
 		// #endif
@@ -162,14 +180,16 @@
 				content: msg,
 				confirmText: "确定",
 				showCancel: false,
-				success: (res) => {}
+				success: (res) => {
+					if (typeof callBack === 'function') callBack(res)
+				}
 			})
 		} else {
 			uni.showToast({
 				title: msg,
 				icon: !icon || (icon === 'fail') ? 'none' : icon,
 				complete: (res) => {
-					callBack
+					if (typeof callBack === 'function') callBack(res)
 				}
 			})
 		}
@@ -345,24 +365,10 @@ let handleRequestError = function(error, retryCount = 0, maxRetries = 2) {
 
 // 登出函数
 let loginOut = function() {
-	removeStorage('token')
-	removeStorage('userInfo')
-	removeStorage('mix')
+	clearUserCache()
 }
 
 // ==================== 定位相关工具 ====================
-
-// 默认定位坐标（北京）
-const DEFAULT_LAT = 39.9042
-const DEFAULT_LNG = 116.4074
-
-// 模拟定位数据（用于测试）
-const MOCK_LOCATIONS = [
-  { lat: 39.9042, lng: 116.4074, name: '北京市朝阳区' },
-  { lat: 31.2304, lng: 121.4737, name: '上海市黄浦区' },
-  { lat: 23.1291, lng: 113.2644, name: '广州市天河区' },
-  { lat: 22.5431, lng: 114.0579, name: '深圳市福田区' }
-]
 
 // 检查是否是安全源（HTTPS或localhost）
 let isSecureOrigin = function() {
@@ -394,28 +400,34 @@ let getGpsLocation = function(callback) {
   })
 }
 
-// 使用模拟定位（用于测试或定位失败时）
-let useMockLocation = function() {
-  const randomIndex = Math.floor(Math.random() * MOCK_LOCATIONS.length)
-  return MOCK_LOCATIONS[randomIndex]
-}
-
-// 获取当前位置信息（封装了多种定位方式）
+// 获取当前位置信息：GPS 失败时如实回调错误，不再用随机城市伪造定位
 let getCurrentLocation = function(callback) {
-  // 先尝试GPS定位
   getGpsLocation((gpsErr, gpsData) => {
     if (gpsData) {
       callback(null, gpsData)
       return
     }
-    
-    // GPS失败，使用模拟定位
-    const mockData = useMockLocation()
-    callback(null, mockData)
+    callback(gpsErr || new Error('定位失败'), null)
   })
 }
 
+// 根据已选规格属性匹配真实规格（返回 { specId, price, stock, attrs }）
+function matchProductSpec(specs, selected) {
+	const list = Array.isArray(specs) ? specs : []
+	if (!list.length) return null
+	const pairs = Object.entries(selected || {}).filter(([, v]) => v !== undefined && v !== null && v !== '')
+	if (!pairs.length) return list[0]
+	const exact = list.find(spec => {
+		const attrs = Array.isArray(spec.attrs) ? spec.attrs : []
+		return pairs.every(([attrId, optionId]) =>
+			attrs.some(a => String(a.attrId) === String(attrId) && String(a.optionId) === String(optionId))
+		)
+	})
+	return exact || list[0]
+}
+
 export default {
+	matchProductSpec,
 	loginOut,
 	goLogin,
 	isLogin,
@@ -427,6 +439,8 @@ export default {
 	getStorage,
 	setStorage,
 	removeStorage,
+	clearUserCache,
+	clearTempCache,
 	toast,
 	checkUserSystem,
 	getRequestData,
@@ -448,10 +462,7 @@ export default {
 	// 定位工具
 	isSecureOrigin,
 	getGpsLocation,
-	useMockLocation,
-	getCurrentLocation,
-	DEFAULT_LAT,
-	DEFAULT_LNG
+	getCurrentLocation
 }
 	
 	

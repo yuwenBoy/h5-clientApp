@@ -105,6 +105,7 @@
       :visible="showSpecPopup"
       :goods="goods"
       :specGroups="specGroups"
+      :productSpecs="productSpecs"
       @confirm="handleSpecConfirm"
       @close="closeSpecPopup"
     />
@@ -167,6 +168,7 @@ export default {
       },
       hasSpec: false,
       specGroups: [],
+      productSpecs: [],
       selected: {},
       currentPrice: 0,
       buyNum: 1,
@@ -366,10 +368,12 @@ export default {
            images: (basicInfo.imageUrl || '').split(',').filter(Boolean).map(url => this.$utils.processImageUrl(url)),
            description: basicInfo.description || '',
            storeId: basicInfo.storeId,
+           productSpecs: productSpecs,
            defaultSpec: defaultSpec
          }
          
          // 更新当前价格
+         this.productSpecs = productSpecs
          this.currentPrice = this.goods.price
          
          // 处理商品规格
@@ -691,12 +695,13 @@ export default {
      },
      
      calcPrice() {
-       if (this.specGroups.length === 0) {
-         this.currentPrice = this.goods.price
+       const specs = this.productSpecs.length ? this.productSpecs : (this.goods.productSpecs || [])
+       const matched = this.$utils.matchProductSpec(specs, this.selected)
+       if (matched) {
+         this.currentPrice = parseFloat(matched.price || 0)
          return
        }
-       // 这里暂时使用固定价格，实际需要从规格中获取
-       this.currentPrice = this.goods.price || 0
+       this.currentPrice = this.specGroups.length === 0 ? (this.goods.price || 0) : (this.goods.defaultSpec?.price || this.goods.price || 0)
      },
      
      toAddCart() {
@@ -725,18 +730,23 @@ export default {
       if (!this.ensureStoreOpen()) return
       try {
         const { selected, specText, buyNum, currentPrice } = data
-
-        // 获取当前选中的规格ID（与门店页保持一致）
-        const specId = this.goods.defaultSpec ? this.goods.defaultSpec.specId : null
+        const specs = this.productSpecs.length ? this.productSpecs : (this.goods.productSpecs || [])
+        const matched = data.specId
+          ? specs.find(s => String(s.specId) === String(data.specId)) || this.$utils.matchProductSpec(specs, selected || this.selected)
+          : this.$utils.matchProductSpec(specs, selected || this.selected)
+        const specId = matched ? matched.specId : (this.goods.defaultSpec ? this.goods.defaultSpec.specId : null)
+        const price = currentPrice !== undefined ? currentPrice : (matched ? parseFloat(matched.price || 0) : this.currentPrice)
+        const selectedOptions = selected || this.selected || {}
 
         // 构建购物车项（与门店页数据结构保持一致）
         const cartItem = {
           productId: this.goodsId,
           name: this.goods.name,
           img: this.goods.image,
-          price: currentPrice,
+          price: price,
           specId: specId,
           specText: specText,
+          selectedOptions: { ...selectedOptions },
           count: buyNum,
           storeId: this.goods.storeId
         }
@@ -790,8 +800,10 @@ export default {
       if (!this.ensureStoreOpen()) return
       try {
         const specText = this.selectedSpecText
-        const currentPrice = this.currentPrice || this.goods.price || 0
-        const specId = this.goods.defaultSpec ? this.goods.defaultSpec.specId : null
+        const specs = this.productSpecs.length ? this.productSpecs : (this.goods.productSpecs || [])
+        const matched = this.$utils.matchProductSpec(specs, this.selected)
+        const currentPrice = matched ? parseFloat(matched.price || 0) : (this.currentPrice || this.goods.price || 0)
+        const specId = matched ? matched.specId : (this.goods.defaultSpec ? this.goods.defaultSpec.specId : null)
         
         // 获取本地购物车数据
         let cartList = this.getCart()
@@ -815,6 +827,7 @@ export default {
             price: currentPrice,
             specId: specId,
             specText: specText,
+            selectedOptions: { ...this.selected },
             count: this.buyNum,
             storeId: this.goods.storeId
           }
@@ -962,9 +975,18 @@ export default {
      
      toSettle() {
        if (!this.ensureStoreOpen()) return
+       if (!this.canSubmit) {
+         uni.showToast({
+           title: this.cartCount === 0 ? '请先选购商品' : `还差¥${(this.minOrderAmount - this.cartTotalPrice).toFixed(2)}起送`,
+           icon: 'none'
+         })
+         return
+       }
+       const specs = this.productSpecs.length ? this.productSpecs : (this.goods.productSpecs || [])
+       const matched = this.$utils.matchProductSpec(specs, this.selected)
        const params = {
          goodsId: this.goodsId,
-         specId: this.hasSpec ? Object.values(this.selected).join(',') : null,
+         specId: matched ? matched.specId : (this.goods.defaultSpec ? this.goods.defaultSpec.specId : null),
          quantity: this.buyNum,
          storeId: this.goods.storeId
        }

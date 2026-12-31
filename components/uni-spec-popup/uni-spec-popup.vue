@@ -56,6 +56,10 @@ export default {
     specGroups: {
       type: Array,
       default: () => []
+    },
+    productSpecs: {
+      type: Array,
+      default: () => []
     }
   },
   data() {
@@ -118,11 +122,11 @@ export default {
       this.calcPrice()
     },
 
-    // 计算价格
+    // 计算价格：按所选规格属性匹配真实规格
     calcPrice() {
-      if (this.goods) {
-        this.currentPrice = this.goods.defaultSpec?.price || this.goods.price || 0
-      }
+      const specs = this.productSpecs.length ? this.productSpecs : (this.goods.productSpecs || [])
+      const matched = this.$utils.matchProductSpec(specs, this.selected)
+      this.currentPrice = matched ? (parseFloat(matched.price || 0)) : (this.goods.defaultSpec?.price || this.goods.price || 0)
     },
 
     // 确认加入购物车
@@ -130,9 +134,12 @@ export default {
       // 构建规格文本
       const specText = this.selectedSpecText
       
+      const specs = this.productSpecs.length ? this.productSpecs : (this.goods.productSpecs || [])
+      const matched = this.$utils.matchProductSpec(specs, this.selected)
       // 触发确认事件
       this.$emit('confirm', {
         selected: this.selected,
+        specId: matched ? matched.specId : null,
         specText: specText,
         currentPrice: this.currentPrice,
         buyNum: 1

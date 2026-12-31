@@ -339,9 +339,8 @@
 					content: '确定要退出登录吗？',
 					success: (res) => {
 						if (res.confirm) {
-							// 清除登录信息（使用 $utils.removeStorage）
-							this.$utils.removeStorage('token')
-							this.$utils.removeStorage('userInfo')
+							// 清除登录信息（统一缓存键清理）
+							this.$utils.clearUserCache()
 							this.isLogin = false
 							this.userInfo = {
 								nickname: '',

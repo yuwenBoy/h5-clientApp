@@ -500,19 +500,19 @@
 							// 从完整地址中提取城市
 							const address = res.result.address;
 							const cityMatch = address.match(/[省市自治区]+[^省市区县]+[市区]/);
-							if (cityMatch) {
-								this.currentCity = cityMatch[0];
+									if (cityMatch) {
+										this.currentCity = cityMatch[0];
+									} else {
+										this.currentCity = '未知城市';
+									}
+								}
 							} else {
-								this.currentCity = '北京市';
+								this.currentLocation = '定位失败，请手动选择城市';
 							}
-						}
-					} else {
-						this.currentLocation = '定位成功';
-					}
-				}).catch(() => {
-					this.currentLocation = '定位成功';
-					this.currentCity = '北京市';
-				});
+						}).catch(() => {
+							this.currentLocation = '定位失败，请手动选择城市';
+							this.currentCity = '未知城市';
+						});
 			},
 			reLocate() {
 				this.getCurrentLocation();
